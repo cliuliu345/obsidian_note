@@ -1,0 +1,184 @@
+/* Loud Outline — nested heading/list/task nodes injected into the native
+   file explorer. Deliberately uses its own class names throughout (rather
+   than reusing core .tree-item / .nav-file classes) so nothing here is ever
+   mistaken for a real file/folder row by Obsidian's own explorer logic. */
+
+.loud-outline-children {
+	overflow: hidden;
+}
+
+.loud-outline-collapsed > .loud-outline-children {
+	display: none;
+}
+
+/* A folder standing in for a hidden folder note has no icon of its own
+   (see .loud-outline-file-icon below) - its injected content instead
+   follows Obsidian's own native collapse state for that folder row. */
+.is-collapsed > .loud-outline-children {
+	display: none;
+}
+
+.loud-outline-item-self {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	/* Set inline per-node from the host row's own measured indentation (see
+	   ExplorerOutlineManager.syncHost/renderNode) - a fixed multiplier here
+	   only ever lined up with true sibling file/folder rows by coincidence,
+	   at exactly one nesting depth. 22px is a sane fallback for the instant
+	   before that first runs, matching this rule's own former default. */
+	padding-inline-start: var(--lo-padding-start, 22px);
+	padding-inline-end: 4px;
+	padding-block: 3px;
+	border-radius: var(--radius-s, 4px);
+	cursor: pointer;
+	color: var(--nav-item-color, var(--text-muted));
+	font-size: var(--font-ui-small, 13px);
+	line-height: 1.3;
+	white-space: nowrap;
+	user-select: none;
+}
+
+.loud-outline-item-self:hover {
+	background-color: var(--nav-item-background-hover, var(--background-modifier-hover));
+	color: var(--nav-item-color-hover, var(--text-normal));
+}
+
+.loud-outline-collapse-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 14px;
+	height: 14px;
+	color: var(--nav-collapse-icon-color, var(--icon-color, var(--text-faint)));
+}
+
+.loud-outline-collapse-icon svg {
+	width: 10px;
+	height: 10px;
+	transition: transform 100ms ease-in-out;
+}
+
+.loud-outline-collapse-icon.is-collapsed svg {
+	transform: rotate(-90deg);
+}
+
+.loud-outline-collapse-icon-spacer {
+	visibility: hidden;
+}
+
+/* The icon added to a native file/folder row must not shift that row's own
+   text. Obsidian's own folder collapse-icon achieves this by sitting inside
+   the row's already-reserved padding-inline-start gutter without adding to
+   flex layout width - absolute positioning replicates that exactly, so a
+   file with an outline lines up with a sibling file that doesn't have one. */
+.loud-outline-file-title-host {
+	position: relative;
+}
+
+.loud-outline-file-icon {
+	position: absolute;
+	/* Overridden inline per-row from the row's own padding-inline-start
+	   (see syncHost in explorerIntegration.ts) - every row starts at the same
+	   left edge regardless of depth, so a single fixed value here would only
+	   ever be correct for one specific nesting depth. This is just a sane
+	   fallback for the instant before that first runs. */
+	inset-inline-start: 2px;
+	top: 50%;
+	transform: translateY(-50%);
+	margin: 0;
+}
+
+/* A file or folder whose row got a collapse arrow from us could otherwise be
+   mistaken for a real folder - underline its title the same way folder-note
+   plugins commonly do, to signal "this also opens a note directly". */
+.loud-outline-has-note-content > .tree-item-self .nav-file-title-content,
+.loud-outline-has-note-content > .tree-item-self .nav-folder-title-content {
+	text-decoration: underline;
+}
+
+.loud-outline-item-inner {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	white-space: nowrap;
+	min-width: 0;
+	/* Deliberately NOT overflow:hidden here (confirmed live: it clipped a
+	   status dot's glow on whichever side sat flush against this box's own
+	   edge - the left, in practice, since nothing else reserves space
+	   there). Truncation is fully handled by .loud-outline-item-label's own
+	   overflow/text-overflow/min-width below - this element only needs to
+	   let its own children (icon-or-spacer, checkbox/dot) lay out and the
+	   label truncate within whatever space remains. */
+}
+
+.loud-outline-item-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+
+.loud-outline-item[data-lo-type="heading"] > .loud-outline-item-self .loud-outline-item-label {
+	font-weight: var(--font-medium, 500);
+	color: var(--nav-item-color, var(--text-normal));
+}
+
+/* Real <li>/<input> pair (not the wrapper divs above) so a CSS-only
+   "alternate checkbox" snippet or theme keyed off the same data-task
+   attribute/element shape Obsidian's own Reading View uses can style this
+   row too - see explorerIntegration.ts's renderTaskCheckbox and README,
+   Compatibility. list-style is suppressed since this <li> isn't inside a
+   <ul> - it's only borrowed for its tag name/attribute, not real list
+   semantics. */
+.loud-outline-task-list-item {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.loud-outline-task-checkbox {
+	margin: 0;
+	flex-shrink: 0;
+}
+
+/* Checklist Status Sets integration - deliberately identical in shape to
+   that plugin's own .csi-dot (kept in sync by hand, see that repo's
+   styles.css) so a task decorated there looks the same here. */
+.loud-outline-status-dot {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	flex-shrink: 0;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+/* Only when Checklist Status Sets' API supports click/right-click (see
+   supportsTaskInteraction in checklistStatusIntegration.ts) - a plain
+   decoration-only dot (older API) stays inert, same cursor as the rest of
+   the row. */
+.loud-outline-status-dot-interactive {
+	cursor: pointer;
+}
+
+.loud-outline-status-dot-interactive:hover {
+	transform: scale(1.15);
+}
+
+.loud-outline-glow > .loud-outline-status-dot {
+	box-shadow:
+		0 0 0 1px rgba(0, 0, 0, 0.15),
+		0 0 3px 1px currentColor,
+		0 0 7px 2px currentColor;
+}
+
+.loud-outline-item[data-lo-type="task"][data-lo-checked="true"] .loud-outline-item-label {
+	text-decoration: line-through;
+	opacity: 0.7;
+}
