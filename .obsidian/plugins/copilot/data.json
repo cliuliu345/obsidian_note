@@ -127,20 +127,36 @@
     "deviceProfiles": {
       "5a34dc13-fd15-42b4-b4bf-c1a077bee4c0": {
         "codex": {
-          "binaryPath": "C:\\Users\\czy\\.obsidian-copilot\\codex\\2.14.1\\codex-acp.exe",
+          "binaryPath": "C:\\Users\\cliuliu345\\.obsidian-copilot\\codex\\2.14.1\\codex-acp-v2.14.1-win32-x64\\codex-acp.exe",
           "binaryVersion": "2.14.1",
           "binarySource": "custom",
           "envOverrides": {
             "HTTP_PROXY": "http://127.0.0.1:7897",
             "HTTPS_PROXY": "http://127.0.0.1:7897",
             "NO_PROXY": "localhost,127.0.0.1,::1",
-            "CODEX_HOME": "C:\\Users\\czy\\.obsidian-copilot\\codex-home"
+            "CODEX_HOME": "C:\\Users\\cliuliu345\\.obsidian-copilot\\codex-home"
           }
         },
         "opencode": {
           "binaryPath": "C:\\Users\\czy\\.obsidian-copilot\\opencode\\2.2.7\\bin\\opencode.exe",
           "binaryVersion": "2.2.7",
           "binarySource": "managed",
+          "probeSessionId": "ses_d7cac1a6dffe1SgXLTzd4sV2IU"
+        }
+      },
+      "9b655b24-4fac-4227-8a48-999ce0b7af1f": {
+        "codex": {
+          "binaryPath": "C:\\Users\\cliuliu345\\.obsidian-copilot\\codex\\2.14.1\\codex-acp-v2.14.1-win32-x64\\codex-acp.exe",
+          "binaryVersion": "2.14.1",
+          "binarySource": "custom",
+          "envOverrides": {
+            "HTTP_PROXY": "http://127.0.0.1:7897",
+            "HTTPS_PROXY": "http://127.0.0.1:7897",
+            "NO_PROXY": "localhost,127.0.0.1,::1",
+            "CODEX_HOME": "C:\\Users\\cliuliu345\\.obsidian-copilot\\codex-home"
+          }
+        },
+        "opencode": {
           "probeSessionId": "ses_d7cac1a6dffe1SgXLTzd4sV2IU"
         }
       }
