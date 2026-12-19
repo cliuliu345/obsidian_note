@@ -179,6 +179,264 @@ auto func = [p = std::move(ptr)]()
 
 在工程中，`std::function` 的灵活性也可能带来额外的间接调用和内存分配开销。对于 i.MX6ULL 这种计算资源相对有限的平台，需要根据实际场景选择，不能认为它一定比函数指针更好。
 
+# **STL 常用算法**
+
+之前已经学习了 `vector`、迭代器和范围 for 循环。在此基础上学习四种常用算法。
+
+使用它们时需要包含：
+
+```
+#include <algorithm>
+```
+
+算法通常不是直接接收一个容器，而是接收迭代器指定的处理范围。
+
+```
+records.begin(), records.end()
+```
+注意这个范围是左闭右开的，即从 `begin()` 开始，到 `end()` 之前结束。
+![[Pasted image 20261219170220.png]]
+## **std::sort：排序**
+
+基本用法：
+
+```
+std::sort(vec.begin(), vec.end());
+```
+
+默认按照升序排序。
+
+例如：
+
+```
+std::vector<int> vec = {30, 20, 50, 10, 40};
+
+std::sort(vec.begin(), vec.end());
+```
+
+排序后：
+
+```
+10 20 30 40 50
+```
+
+如果想要降序排列，可以通过 Lambda 指定比较规则：
+
+```
+std::sort(vec.begin(), vec.end(),
+    [](int a, int b)
+    {
+        return a > b;
+    });
+```
+
+排序后：
+
+```
+50 40 30 20 10
+```
+
+### **如何理解比较函数？**
+
+对于：
+
+```
+[](int a, int b)
+{
+    return a > b;
+}
+```
+
+如果返回 `true`，就表示按照当前规则，`a` 应该排在 `b` 前面。
+
+这并不是告诉 `sort` 立即交换两个元素，而是告诉它元素的先后顺序，具体排序过程由标准库负责。
+
+**敲重点!!!!**
+这里return a > b; 这个返回值是提供给sort用来判断大小的 接下来我们看find_if更有体会,是套了两层返回值    [[#**std find_if：按照条件查找**]]
+
+### **应用到质检记录**
+
+```
+std::sort(records.begin(), records.end(),
+    [](const InspectionRecord& a,
+       const InspectionRecord& b)
+    {
+        return a.duration > b.duration;
+    });
+```
+
+现在就能按照检测耗时从大到小排列质检记录了。
+
+其中 `const InspectionRecord&` 有两个作用：
+
+- 使用引用，避免比较时复制整个结构体。
+    
+- 使用 `const`，防止比较函数意外修改记录。
+## **std::find_if：按照条件查找**
+
+普通的 `std::find` 可以按照具体的值查找元素，而 `std::find_if` 可以按照自定义条件进行查找。
+
+例如，我们要寻找第一条 NG 记录：
+
+```
+auto it = std::find_if(
+    records.begin(),
+    records.end(),
+    [](const InspectionRecord& r)
+    {
+        return !r.ok;
+    }
+);
+```
+
+如果找到了，返回对应元素的迭代器。
+
+如果没有找到，返回 `records.end()`。
+
+正确使用方式：
+
+```
+if (it != records.end())
+{
+    std::cout << it->id << '\n';
+}
+else
+{
+    std::cout << "No NG records\n";
+}
+```
+
+==🟡这里存在两层返回值：==
+
+- **Lambda 的返回值**：`bool`，提供给 `find_if` 判断是否找到目标。
+    
+- **find_if 的返回值**：迭代器，交给外部的 `it`。
+
+
+结合变量捕获，还可以查找指定型号的产品：
+
+```
+std::string target = "A";
+
+auto it = std::find_if(
+    records.begin(),
+    records.end(),
+    [target](const InspectionRecord& r)
+    {
+        return r.product == target;
+    }
+);
+```
+
+`std::find_if` 最坏情况下需要遍历整个范围，复杂度为 O(n)。
+
+重点：它只会返回**第一个满足条件的元素**，而不是返回全部符合条件的记录。
+
+## **std::count_if：按照条件统计数量**
+
+统计所有 NG 记录：
+
+```
+auto ngCount = std::count_if(
+    records.begin(),
+    records.end(),
+    [](const InspectionRecord& r)
+    {
+        return !r.ok;
+    }
+);
+```
+
+统计所有耗时超过阈值的记录：
+
+```
+int threshold = 200;
+
+auto slowCount = std::count_if(
+    records.begin(),
+    records.end(),
+    [threshold](const InspectionRecord& r)
+    {
+        return r.duration > threshold;
+    }
+);
+```
+
+计算良品率：
+
+```
+auto okCount = records.size() - ngCount;
+
+double passRate = 0.0;
+
+if (!records.empty())
+{
+    passRate = 100.0 * okCount / records.size();
+}
+```
+
+这里需要注意：
+
+1. 使用 `100.0`，避免整数除法丢失小数部分。
+    
+2. 在进行除法之前检查容器是否为空。
+    
+3. `count_if` 返回的是符合条件的元素数量，并不是新的容器。
+    
+
+在实际产品中，没有检测记录时，良品率也可以显示为 `--`，避免让操作员误以为当前良品率真的为 0%。
+## **std::for_each：遍历并执行操作**
+
+以前我们使用范围 for 循环：
+
+```
+for (const auto& r : records)
+{
+    std::cout << r.id << '\n';
+}
+```
+
+也可以使用 `std::for_each`：
+
+```
+std::for_each(
+    records.begin(),
+    records.end(),
+    [](const InspectionRecord& r)
+    {
+        std::cout << r.id << '\n';
+    }
+);
+```
+
+如果需要在遍历过程中累计检测耗时：
+
+```
+long long totalDuration = 0;
+
+std::for_each(
+    records.begin(),
+    records.end(),
+    [&totalDuration](const InspectionRecord& r)
+    {
+        totalDuration += r.duration;
+    }
+);
+```
+
+这里使用的是引用捕获，因此每次执行 Lambda 都会修改外部的 `totalDuration`。
+
+实际上，仅仅为了遍历容器时，范围 for 循环往往更清晰，没有必要为了使用 STL 算法而强行选择 `for_each`。
+## **四种算法总结**
+
+| 算法         | 作用   | 返回值或效果      | 时间复杂度      |
+| ---------- | ---- | ----------- | ---------- |
+| `sort`     | 排序   | 改变元素顺序      | O(n log n) |
+| `find_if`  | 条件查找 | 第一个匹配的迭代器   | O(n)       |
+| `count_if` | 条件统计 | 匹配数量        | O(n)       |
+| `for_each` | 遍历操作 | 对每个元素执行指定操作 | O(n)       |
+
+条件判断型 Lambda 通常称为谓词（Predicate），例如 `find_if` 和 `count_if` 所使用的返回 `bool` 的判断规则。
 
 
 
