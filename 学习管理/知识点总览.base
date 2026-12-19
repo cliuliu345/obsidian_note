@@ -1,0 +1,62 @@
+filters:
+  and:
+    - file.ext == "md"
+    - or:
+        - file.inFolder("C++")
+        - file.inFolder("C语言")
+        - file.inFolder("linux")
+        - file.inFolder("操作系统")
+        - file.inFolder("计算机网络")
+        - file.inFolder("RTOS")
+        - file.inFolder("数据结构与算法")
+        - file.hasTag("知识点")
+    - not:
+        - file.inFolder("模板")
+        - file.inFolder("附件")
+        - file.inFolder("学习管理")
+        - file.inFolder("copilot")
+        - file.inFolder("一些碎碎念")
+        - file.inFolder("杂七杂八")
+        - file.hasTag("不统计")
+        - file.hasTag("导航")
+        - file.hasTag("MOC")
+        - /^(首页|导航页?|目录|索引|index|readme|moc|知识点模板)$|(?:导航页?|目录|MOC)$/i.matches(file.name)
+properties:
+  file.name:
+    displayName: 知识点
+  file.folder:
+    displayName: 目录
+  note.复习日期:
+    displayName: 下次复习
+views:
+  - type: table
+    name: 全部属性
+    order:
+      - file.name
+      - file.folder
+      - 掌握状态
+      - 重要程度
+      - 复习日期
+      - 最近复习日期
+      - 复习间隔
+      - 复习次数
+      - 首次学习日期
+      - 最近学习日期
+      - 创建日期
+      - tags
+    sort:
+      - property: file.folder
+        direction: ASC
+  - type: table
+    name: 属性已到期
+    filters:
+      and:
+        - 复习日期 && date(复习日期) <= today()
+    order:
+      - file.name
+      - 复习日期
+      - 掌握状态
+      - 重要程度
+    sort:
+      - property: 复习日期
+        direction: ASC

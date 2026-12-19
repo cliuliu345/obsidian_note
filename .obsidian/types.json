@@ -3,6 +3,14 @@
     "aliases": "aliases",
     "cssclasses": "multitext",
     "tags": "tags",
-    "复习日期": "date"
+    "复习日期": "date",
+    "创建日期": "date",
+    "首次学习日期": "date",
+    "最近学习日期": "date",
+    "最近复习日期": "date",
+    "复习次数": "number",
+    "复习间隔": "number",
+    "重要程度": "number",
+    "掌握状态": "text"
   }
 }

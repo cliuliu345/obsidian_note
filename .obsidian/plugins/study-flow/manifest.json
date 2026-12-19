@@ -1,0 +1,9 @@
+{
+  "id": "study-flow",
+  "name": "秋招学习助手",
+  "version": "1.0.0",
+  "minAppVersion": "1.6.0",
+  "description": "按实际编辑记录学习，安排间隔复习并查看学习进度。",
+  "author": "StudyFlow",
+  "isDesktopOnly": true
+}

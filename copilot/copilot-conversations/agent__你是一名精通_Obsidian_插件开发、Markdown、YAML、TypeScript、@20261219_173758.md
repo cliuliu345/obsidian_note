@@ -7,8 +7,8 @@ topic: "Obsidian 学习统计与间隔复习系统"
 model: '{"baseModelId":"gpt-6.3-astra","effort":"high"}'
 tags:
   - copilot-conversation
-usage: '{"usedTokens":32205,"contextWindow":828400,"updatedAt":1797689703247}'
-lastReplyAt: 1797689703279
+usage: '{"usedTokens":84997,"contextWindow":828400,"updatedAt":1797691500997}'
+lastReplyAt: 1797691501031
 ---
 
 **user**: 你是一名精通 Obsidian 插件开发、Markdown、YAML、TypeScript、知识库管理和间隔复习系统的工程师。
@@ -263,5 +263,253 @@ tags:
 ---
 
 
-<!-- copilot-message {"tools":["\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-Location Get-ChildItem -Force -Name Get-ChildItem \".obsidian\" -Name Get-Content -Encoding UTF8 \".agents/skills/obsidian-markdown/SKILL.md\", \".agents/skills/obsidian-bases/SKILL.md\"' (execute)","Guardian Review (think)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-Content -Encoding utf8 \".obsidian/community-plugins.json\",\".obsidian/core-plugins.json\",\".obsidian/types.json\",\".obsidian/templates.json\",\".obsidian/app.json\",\".gitignore\" Get-ChildItem \".obsidian/plugins\" -Name Get-ChildItem \"模板\" -Recurse -File | ForEach-Object { $_.Name; Get-Content -LiteralPath $_.FullName -Encoding utf8 -TotalCount 45 } Get-ChildItem -Recurse -File -Include \"*.md\",\"*.base\" | Group-Object DirectoryName | ForEach-Object { \"$($_.Count) $($_.Name.Substring($pwd.Path.Length))\" } Get-ChildItem -Recurse -Filter \"*.base\" -Name Get-Command node,npm,obsidian,tsc -ErrorAction SilentlyContinue | Select-Object Name,Source' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-ChildItem \"C++\",\"C语言\",\"linux\",\"操作系统\",\"计算机网络\",\"杂七杂八\",\"一些碎碎念\" -Recurse -File | ForEach-Object { $_.FullName.Substring($pwd.Path.Length); if($_.Extension -eq \".md\") {$raw=Get-Content -LiteralPath $_.FullName -Raw -Encoding utf8; if($raw -match '\"'(?s)\"'^---'\"\\\\r?\\\\n(.*?)\\\\r?\\\\n---'){ \"'$Matches[1] -replace '\"'\\\\r?\\\\n',' '; \"'$raw=$raw.Substring($Matches[0].Length).Trim() }; if($raw){ \"$($raw.Length) \"+$raw.Substring(0,[Math]::Min(55,$raw.Length)) } } } Get-ChildItem \"操作系统\",\"计算机网络\" -Recurse -Name Get-Content \".obsidian/plugins/obsidian-git/data.json\" -Encoding utf8 | Select-String '\"'interval|autoPush|disablePush' Get-Process Obsidian -ErrorAction SilentlyContinue | Select-Object -First 1 Path,ProductVersion node --version npm.cmd --version\" (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command \"git ls-files -- \\\".obsidian/community-plugins.json\\\" \\\".obsidian/plugins/*/data.json\\\" \\\".gitignore\\\" git remote Get-ChildItem \\\"C++\\\",\\\"C语言\\\",\\\"linux\\\" -Filter \\\"*.md\\\" -Recurse | Select-String -Encoding utf8 -Pattern '(?<\"'!'\"\\\\S)#[\\\\p{L}\\\\d_/-]+' | Select-Object -First 10 Line Get-ChildItem \\\"D:/Users/czy/AppData/Local/Programs/Obsidian\\\" -Filter \\\"*.com\\\" -Name Get-ChildItem \\\".obsidian/plugins\\\" -Filter \\\"manifest.json\\\" -Recurse | ForEach-Object {Get-Content \"'$_.FullName -Raw -Encoding utf8 | ConvertFrom-Json | Select-Object name,version}' (execute)","Open page: https://help.obsidian.md/bases (search)","Answered: 每天分配 3 篇 (Recommended); 自动识别加手动补记 (Recommended); 历史随仓库同步","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command \"Get-ChildItem \\\"C++\\\",\\\"C语言\\\",\\\"linux\\\" -Filter \\\"*.md\\\" -Recurse | Select-String -Encoding utf8 -Pattern '(?<\"'!'\"\\\\S)#(?\"'!include|define|if|endif|else|pragma)['\"\\\\p{L}\\\\d_/-]+' | Select-Object -First 10 Line Get-ChildItem \\\".obsidian/plugins\\\" -Filter \\\"manifest.json\\\" -Recurse | ForEach-Object {Get-Content \"'$_.FullName -Raw -Encoding utf8 | ConvertFrom-Json | Select-Object name,version} | Format-Table Get-ChildItem \"操作系统\",\"计算机网络\" -Force git ls-files -- \"C++/*\" \"C语言/*\" \"linux/*\" | Measure-Object' (execute)","Find in page for 'processFrontMatter' in https://raw.githubusercontent.com/obsidianmd/obsidian-api/master/obsidian.d.ts (search)"]} -->
+<!-- copilot-message {"tools":["\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-Location Get-ChildItem -Force -Name Get-ChildItem \".obsidian\" -Name Get-Content -Encoding UTF8 \".agents/skills/obsidian-markdown/SKILL.md\", \".agents/skills/obsidian-bases/SKILL.md\"' (execute)","Guardian Review (think)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-Content -Encoding utf8 \".obsidian/community-plugins.json\",\".obsidian/core-plugins.json\",\".obsidian/types.json\",\".obsidian/templates.json\",\".obsidian/app.json\",\".gitignore\" Get-ChildItem \".obsidian/plugins\" -Name Get-ChildItem \"模板\" -Recurse -File | ForEach-Object { $_.Name; Get-Content -LiteralPath $_.FullName -Encoding utf8 -TotalCount 45 } Get-ChildItem -Recurse -File -Include \"*.md\",\"*.base\" | Group-Object DirectoryName | ForEach-Object { \"$($_.Count) $($_.Name.Substring($pwd.Path.Length))\" } Get-ChildItem -Recurse -Filter \"*.base\" -Name Get-Command node,npm,obsidian,tsc -ErrorAction SilentlyContinue | Select-Object Name,Source' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-ChildItem \"C++\",\"C语言\",\"linux\",\"操作系统\",\"计算机网络\",\"杂七杂八\",\"一些碎碎念\" -Recurse -File | ForEach-Object { $_.FullName.Substring($pwd.Path.Length); if($_.Extension -eq \".md\") {$raw=Get-Content -LiteralPath $_.FullName -Raw -Encoding utf8; if($raw -match '\"'(?s)\"'^---'\"\\\\r?\\\\n(.*?)\\\\r?\\\\n---'){ \"'$Matches[1] -replace '\"'\\\\r?\\\\n',' '; \"'$raw=$raw.Substring($Matches[0].Length).Trim() }; if($raw){ \"$($raw.Length) \"+$raw.Substring(0,[Math]::Min(55,$raw.Length)) } } } Get-ChildItem \"操作系统\",\"计算机网络\" -Recurse -Name Get-Content \".obsidian/plugins/obsidian-git/data.json\" -Encoding utf8 | Select-String '\"'interval|autoPush|disablePush' Get-Process Obsidian -ErrorAction SilentlyContinue | Select-Object -First 1 Path,ProductVersion node --version npm.cmd --version\" (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command \"git ls-files -- \\\".obsidian/community-plugins.json\\\" \\\".obsidian/plugins/*/data.json\\\" \\\".gitignore\\\" git remote Get-ChildItem \\\"C++\\\",\\\"C语言\\\",\\\"linux\\\" -Filter \\\"*.md\\\" -Recurse | Select-String -Encoding utf8 -Pattern '(?<\"'!'\"\\\\S)#[\\\\p{L}\\\\d_/-]+' | Select-Object -First 10 Line Get-ChildItem \\\"D:/Users/czy/AppData/Local/Programs/Obsidian\\\" -Filter \\\"*.com\\\" -Name Get-ChildItem \\\".obsidian/plugins\\\" -Filter \\\"manifest.json\\\" -Recurse | ForEach-Object {Get-Content \"'$_.FullName -Raw -Encoding utf8 | ConvertFrom-Json | Select-Object name,version}' (execute)","Open page: https://help.obsidian.md/bases (search)","Answered: 每天分配 3 篇 (Recommended); 自动识别加手动补记 (Recommended); 历史随仓库同步","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command \"Get-ChildItem \\\"C++\\\",\\\"C语言\\\",\\\"linux\\\" -Filter \\\"*.md\\\" -Recurse | Select-String -Encoding utf8 -Pattern '(?<\"'!'\"\\\\S)#(?\"'!include|define|if|endif|else|pragma)['\"\\\\p{L}\\\\d_/-]+' | Select-Object -First 10 Line Get-ChildItem \\\".obsidian/plugins\\\" -Filter \\\"manifest.json\\\" -Recurse | ForEach-Object {Get-Content \"'$_.FullName -Raw -Encoding utf8 | ConvertFrom-Json | Select-Object name,version} | Format-Table Get-ChildItem \"操作系统\",\"计算机网络\" -Force git ls-files -- \"C++/*\" \"C语言/*\" \"linux/*\" | Measure-Object' (execute)","Find in page for 'processFrontMatter' in https://raw.githubusercontent.com/obsidianmd/obsidian-api/master/obsidian.d.ts (search)","Requested plan changes: 整体认可当前《2027 秋招学习管理系统 · StudyFlow 实施计划》， 保留现有技术架构、目录结构和间隔复习算法，不需要重新设计方案。 请补充以下要求，并纳入正式开发与验收。 一、学习统计 1. 将学习行为明确区分为： - 首次学习：新知识点首次产生有效学习内容。 - 继续学习：旧笔记新增有效解释、代码、面试题或学习总结。 - 完成复习：通过交互按钮主动完成复习。 2. 今日学习总数 = 首次学习数量 + 继续学习数量。 完成复习单独统计。 3. 同一篇笔记在同一天内，无论修改多少次、使用哪台电脑， 均只产生一条有效学习统计。 4. 旧笔记新增有效内容时，更新最近学习日期， 但保留首次学习日期，不自动重置或推迟原定复习日期。 5. 保留现有有效内容识别机制，过滤错别字修改、排版调整、 属性变化、模板插入和 Git 同步引起的文件变化。 6. 支持手动补记学习记录，以及撤销错误统计。 7. 第一版以笔记文件为知识点统计单位， 保留未来扩展到笔记内部标题级知识点的能力， 暂时不实现标题级复习。 二、双电脑 Git 同步 1. 我的使用场景是白天使用一台 Windows 电脑， 晚上使用另一台 Windows 电脑。 Obsidian Git 每 5 分钟自动 Pull 和 Push， 两台电脑基本不会同时编辑笔记。 2. 确保插件运行文件、学习历史、复习计划、 掌握状态及相关配置能够通过 Git 正常同步。 3. 第二台电脑同步并启用插件后，应直接继承已有数据， 不得重复初始化、重复排期或重复统计学习记录。 4. Git Pull 带来的新增或修改笔记不能被误判为本机学习行为。 5. 明确独立历史事件与笔记 YAML 属性之间的数据一致性规则， 防止同步、程序异常或重启造成复习状态不一致。 6. 保持独立事件文件存储机制，支持去重、撤销和数据恢复。 本机缓存、临时构建文件及设备专属状态不进入 Git。 7. 保留现有 Git 配置，不擅自修改同步策略。 三、交互界面 1. 所有用户界面使用中文，兼容 Obsidian 默认主题、 深色主题、浅色主题及不同侧边栏宽度。 2. 学习管理首页应直观展示： - 今日首次学习数量 - 今日继续学习数量 - 今日学习总数 - 今日待复习数量 - 今日已复习数量 - 逾期未复习数量 - 知识点总数 - 面试就绪数量 - 学习趋势图 - 复习日历 - 各技术领域的学习进度 3. 点击知识点名称可以直接跳转到对应笔记。 4. 支持搜索、分类、掌握程度筛选及重要程度筛选。 5. 保留忘记、模糊、熟悉、掌握、面试就绪五个复习按钮。 6. 所有按钮必须具有真实功能，操作后实时更新界面、 复习计划和持久化数据，而不是仅展示静态效果。 四、复习与提醒 1. 新知识点首次完成学习后，默认安排次日复习。 2. 保留现有动态间隔复习算法，根据实际掌握程度 计算下一次复习日期。 3. 旧笔记继续学习时，不自动推迟原有复习任务。 4. 逾期任务不得自动消失或标记为完成。 5. 启动 Obsidian 时检查今日到期及逾期任务， 持续运行时支持跨日检查，并通过状态栏显示剩余复习数量。 6. 支持设置提醒时间，避免同一设备频繁重复弹窗。 错过提醒后，在下次打开 Obsidian 时补提醒。 7. 第一版仅实现 Obsidian 内部提醒， 不额外安装 Windows 后台服务或创建系统计划任务。 五、安全性与性能 1. 开发前完成完整备份，并提供可执行的回滚方案。 2. 不破坏现有笔记正文、双向链接、代码块、图片、 数学公式、目录结构及已有插件配置。 3. 未经确认，不批量修改现有笔记。 4. 插件日常运行不依赖 AI、外部 API 或在线数据库， 无额外模型调用费用。 5. 避免每次编辑笔记时全库扫描，采用增量检测、 防抖和合理的缓存机制。 6. 保留完整 TypeScript 源码、构建脚本及测试代码， 方便后续通过 Codex 维护和扩展。 六、测试与交付 1. 先在独立测试仓库中验证，再部署到正式笔记仓库。 2. 重点测试以下场景： - 新笔记首次学习。 - 旧笔记新增有效内容。 - 同一篇笔记当天多次编辑。 - 同一篇笔记跨天继续学习。 - 两台电脑交替学习和 Git 同步。 - 复习评分与日期计算。 - 逾期复习。 - 撤销错误操作。 - 笔记重命名和移动。 - Obsidian 重启后的数据恢复。 - 第二台电脑首次启用插件。 - 原有笔记格式和插件兼容性。 3. 开发完成后，提供中文使用说明，包括： - 插件安装与启用方法。 - 第二台电脑的同步和配置方法。 - 日常学习与复习操作流程。 - 插件设置说明。 - 数据备份与故障恢复方法。 - 后续插件更新方法。 4. 不要为了追求功能数量而过度开发。 优先保证学习统计准确、复习排期正确、 双电脑同步稳定以及界面操作流畅。 5. 完成开发后，请汇报实际测试结果， 明确区分已通过、未通过和无法实际验证的项目。 以上要求作为现有方案的补充，不推翻原方案。 确认后直接开始实施，不需要重新生成一份冗长的实施计划。"]} -->
 [Timestamp: 2026/12/19 17:37:58]
+
+**user**: 整体认可当前《2027 秋招学习管理系统 · StudyFlow 实施计划》，
+保留现有技术架构、目录结构和间隔复习算法，不需要重新设计方案。
+
+请补充以下要求，并纳入正式开发与验收。
+
+一、学习统计
+
+1. 将学习行为明确区分为：
+   - 首次学习：新知识点首次产生有效学习内容。
+   - 继续学习：旧笔记新增有效解释、代码、面试题或学习总结。
+   - 完成复习：通过交互按钮主动完成复习。
+
+2. 今日学习总数 = 首次学习数量 + 继续学习数量。
+   完成复习单独统计。
+
+3. 同一篇笔记在同一天内，无论修改多少次、使用哪台电脑，
+   均只产生一条有效学习统计。
+
+4. 旧笔记新增有效内容时，更新最近学习日期，
+   但保留首次学习日期，不自动重置或推迟原定复习日期。
+
+5. 保留现有有效内容识别机制，过滤错别字修改、排版调整、
+   属性变化、模板插入和 Git 同步引起的文件变化。
+
+6. 支持手动补记学习记录，以及撤销错误统计。
+
+7. 第一版以笔记文件为知识点统计单位，
+   保留未来扩展到笔记内部标题级知识点的能力，
+   暂时不实现标题级复习。
+
+二、双电脑 Git 同步
+
+1. 我的使用场景是白天使用一台 Windows 电脑，
+   晚上使用另一台 Windows 电脑。
+   Obsidian Git 每 5 分钟自动 Pull 和 Push，
+   两台电脑基本不会同时编辑笔记。
+
+2. 确保插件运行文件、学习历史、复习计划、
+   掌握状态及相关配置能够通过 Git 正常同步。
+
+3. 第二台电脑同步并启用插件后，应直接继承已有数据，
+   不得重复初始化、重复排期或重复统计学习记录。
+
+4. Git Pull 带来的新增或修改笔记不能被误判为本机学习行为。
+
+5. 明确独立历史事件与笔记 YAML 属性之间的数据一致性规则，
+   防止同步、程序异常或重启造成复习状态不一致。
+
+6. 保持独立事件文件存储机制，支持去重、撤销和数据恢复。
+   本机缓存、临时构建文件及设备专属状态不进入 Git。
+
+7. 保留现有 Git 配置，不擅自修改同步策略。
+
+三、交互界面
+
+1. 所有用户界面使用中文，兼容 Obsidian 默认主题、
+   深色主题、浅色主题及不同侧边栏宽度。
+
+2. 学习管理首页应直观展示：
+   - 今日首次学习数量
+   - 今日继续学习数量
+   - 今日学习总数
+   - 今日待复习数量
+   - 今日已复习数量
+   - 逾期未复习数量
+   - 知识点总数
+   - 面试就绪数量
+   - 学习趋势图
+   - 复习日历
+   - 各技术领域的学习进度
+
+3. 点击知识点名称可以直接跳转到对应笔记。
+
+4. 支持搜索、分类、掌握程度筛选及重要程度筛选。
+
+5. 保留忘记、模糊、熟悉、掌握、面试就绪五个复习按钮。
+
+6. 所有按钮必须具有真实功能，操作后实时更新界面、
+   复习计划和持久化数据，而不是仅展示静态效果。
+
+四、复习与提醒
+
+1. 新知识点首次完成学习后，默认安排次日复习。
+
+2. 保留现有动态间隔复习算法，根据实际掌握程度
+   计算下一次复习日期。
+
+3. 旧笔记继续学习时，不自动推迟原有复习任务。
+
+4. 逾期任务不得自动消失或标记为完成。
+
+5. 启动 Obsidian 时检查今日到期及逾期任务，
+   持续运行时支持跨日检查，并通过状态栏显示剩余复习数量。
+
+6. 支持设置提醒时间，避免同一设备频繁重复弹窗。
+   错过提醒后，在下次打开 Obsidian 时补提醒。
+
+7. 第一版仅实现 Obsidian 内部提醒，
+   不额外安装 Windows 后台服务或创建系统计划任务。
+
+五、安全性与性能
+
+1. 开发前完成完整备份，并提供可执行的回滚方案。
+
+2. 不破坏现有笔记正文、双向链接、代码块、图片、
+   数学公式、目录结构及已有插件配置。
+
+3. 未经确认，不批量修改现有笔记。
+
+4. 插件日常运行不依赖 AI、外部 API 或在线数据库，
+   无额外模型调用费用。
+
+5. 避免每次编辑笔记时全库扫描，采用增量检测、
+   防抖和合理的缓存机制。
+
+6. 保留完整 TypeScript 源码、构建脚本及测试代码，
+   方便后续通过 Codex 维护和扩展。
+
+六、测试与交付
+
+1. 先在独立测试仓库中验证，再部署到正式笔记仓库。
+
+2. 重点测试以下场景：
+   - 新笔记首次学习。
+   - 旧笔记新增有效内容。
+   - 同一篇笔记当天多次编辑。
+   - 同一篇笔记跨天继续学习。
+   - 两台电脑交替学习和 Git 同步。
+   - 复习评分与日期计算。
+   - 逾期复习。
+   - 撤销错误操作。
+   - 笔记重命名和移动。
+   - Obsidian 重启后的数据恢复。
+   - 第二台电脑首次启用插件。
+   - 原有笔记格式和插件兼容性。
+
+3. 开发完成后，提供中文使用说明，包括：
+   - 插件安装与启用方法。
+   - 第二台电脑的同步和配置方法。
+   - 日常学习与复习操作流程。
+   - 插件设置说明。
+   - 数据备份与故障恢复方法。
+   - 后续插件更新方法。
+
+4. 不要为了追求功能数量而过度开发。
+   优先保证学习统计准确、复习排期正确、
+   双电脑同步稳定以及界面操作流畅。
+
+5. 完成开发后，请汇报实际测试结果，
+   明确区分已通过、未通过和无法实际验证的项目。
+
+以上要求作为现有方案的补充，不推翻原方案。
+确认后直接开始实施，不需要重新生成一份冗长的实施计划。
+[Timestamp: 2026/12/19 22:25:51]
+
+**ai**: 已确认，全部补充要求纳入正式开发与验收，保留原有技术架构、目录结构和复习算法。
+
+当前仍处于 **Plan 模式**，尚不能实际写入文件。以下是最终实施基准，切换到执行模式后即可直接开始开发，无需再次确认方案。
+
+我会先核对仓库当前状态并做完整备份，再在独立测试仓库开发和验证。正式部署前会检查原笔记是否有变化，现有笔记不会批量改写。备份已完成，350 个文件逐一校验通过。当前 Obsidian 的命令行接口未启用。我会先用独立测试库、真实 Git 仓库和模拟的 Obsidian 界面验证功能，再检查能否单独运行桌面测试，不改你现有的全局设置。开发依赖已安装在仓库外。两台电脑会共用一份初始排期，后续每次学习、评分或撤销各写一个事件。统计按知识点和日期合并，设备自己的提醒状态不会进入 Git。学习和复习的核心规则已经写进测试库。统计会把同一篇笔记同一天的多次学习合并，评分单独计数。接下来我会接入编辑器事件和写入恢复，重点防止 Git 拉取或评分修改被当作学习。插件已接入学习记录、评分、撤销和启动恢复。现在开始做中文面板。对于同一轮出现两次不同评分的情况，面板会列出冲突，让你选择保留哪次结果，避免用最后同步的文件直接覆盖另一台电脑的评分。TypeScript 编译已通过，中文面板和设置页已接好。我会用隔离的 Obsidian 配置尝试加载测试库，检查真实桌面中的按钮、日期写回和自动学习识别。已经用独立配置启动了真实的 Obsidian 1.15.1，确认打开的是测试库。接下来会直接操作编辑器和评分按钮，再从磁盘读取笔记，核对日期、正文和撤销结果。桌面测试发现一个漏记场景。把检测等待设为 1 秒时，插件有时会比 Obsidian 保存正文更早读取文件。4 秒下测试成功。我会加入保存后的重试，并继续检查粘贴代码、跨天去重和提醒入口。真实桌面里，五个评分按钮分别写入了 1、3、7、14、30 天，撤销后恢复原属性。1 秒等待的漏记问题也已修复。两个本地 Git 工作区交替推拉、第二端首次加载和中断恢复测试通过；这部分还没有在两台实体电脑上验证。面板已在深色、浅色和 286 像素窄宽度下检查，窄屏没有横向溢出。我会再用 15 篇技术笔记的副本核对实际排期、筛选结果和 Bases 表格，确认初次载入不会把旧内容计入今日学习。15 篇笔记的副本已在 Obsidian 里验证。面板和 Bases 都识别到 15 篇，今日学习为 0，逾期为 2，其余 13 篇按 3、3、3、3、1 分配。搜索、领域筛选和点击跳转也已通过。接下来会整理说明、部署并复核文件校验值。正式仓库已写入插件、首页、属性表、初始排期和中文说明，也已把插件加入启用列表。我正在做最后的文件完整性和 Git 同步范围检查。当前会话依赖正在运行的 Obsidian，我会保持它打开，避免打断对话或未保存的编辑。**StudyFlow 1.0.0 已完成开发、测试并部署到你的正式 Obsidian 仓库。**
+
+### 一、开始使用
+
+请保存当前笔记，完全退出并重新打开 Obsidian，让新插件加载。
+
+然后打开：
+
+- **[[学习管理首页]]** — 交互式学习与复习面板
+- [[知识点总览.base]] — 原生知识点属性表
+- [[使用说明]] — 中文操作指南、双电脑同步及回滚方法
+
+也可以通过左侧学士帽图标或命令面板进入。
+
+### 二、初始学习数据
+
+已按实际仓库生成复习计划。
+
+| 指标 | 数量 |
+|---|---:|
+| 知识点总数 | 15 |
+| C++ | 10 |
+| C语言 | 3 |
+| Linux | 2 |
+| 已逾期 | 2 |
+| 已分批安排复习 | 13 |
+| 初始学习统计 | 0 |
+
+没有将历史笔记误计为今日学习，没有批量修改现有笔记属性。
+
+### 三、实际测试结果
+
+已在独立测试仓库及真实 Obsidian 1.15.1 桌面程序中进行验证。
+
+| 测试项目 | 结果 |
+|---|---|
+| TypeScript 编译 | ✅ 通过 |
+| 自动化测试 | ✅ 7/7 通过 |
+| 新知识点自动统计 | ✅ 通过 |
+| 旧笔记继续学习且保留排期 | ✅ 通过 |
+| 同日重复编辑去重 | ✅ 通过 |
+| 跨日学习及日期计算 | ✅ 逻辑测试通过 |
+| 五个评分按钮及属性写入 | ✅ 通过 |
+| 逾期复习与撤销 | ✅ 通过 |
+| 每日通知及快速入口 | ✅ 通过 |
+| 搜索、筛选及笔记跳转 | ✅ 通过 |
+| 深浅主题及窄屏布局 | ✅ 通过 |
+| 重命名、移动及重启恢复 | ✅ 通过 |
+| 两个隔离 Git 工作区交替同步 | ✅ 通过 |
+| 第二端加载、去重及中断恢复 | ✅ 模拟通过 |
+| 15 篇实际技术笔记副本识别 | ✅ 通过 |
+
+**未通过项目：** 当前已执行的测试没有遗留失败项。
+
+**尚未实际验证：**
+
+- 两台实体 Windows 电脑之间的远程 Git 同步。
+- 真实跨午夜持续运行提醒。
+- 正式仓库重启后的插件加载及与全部现有插件长期共存。
+
+为避免中断当前 Copilot 会话，我没有强制重启你的正式 Obsidian。
+
+### 四、安全与备份
+
+开发前已完整备份并逐一校验 **350 个文件**。
+
+备份位置：
+
+```text
+C:\Users\czy\Desktop\2027gogogo\
+StudyFlow-backup-20261219-2226\
+```
+
+部署后再次校验，原技术笔记、模板和附件均保持不变。
+
+本次新增了 `学习管理/` 和 `.obsidian/plugins/study-flow/`，并更新了插件启用列表、属性类型配置和 `.gitignore`。完整源码、构建脚本及测试代码均已保留。
+
+没有修改 Git 同步策略，没有主动提交或推送，没有安装后台服务，也不会产生 AI 调用费用。
+
+### 五、第二台电脑
+
+等待第一台电脑的 Obsidian Git 完成同步后，在第二台电脑拉取仓库并重启 Obsidian。
+
+插件、共享设置、初始排期及学习历史均已纳入 Git 可同步范围，无需重新初始化。
+
+详细步骤见 [[使用说明#两台 Windows 电脑]]。
+<!-- copilot-message {"tools":["Approved plan","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-Location $env:TEMP Get-Date Get-ChildItem -Force -Name git status --short Get-Content \".obsidian/community-plugins.json\",\".gitignore\" -Encoding UTF8 Get-ChildItem -Force -Recurse -File | Measure-Object Length -Sum Get-Command node,npm.cmd,obsidian,robocopy,python -ErrorAction SilentlyContinue Get-ChildItem \"D:/Users/czy/AppData/Local/Programs/Obsidian\" -Name Get-ChildItem \"C++\",\"C语言\",\"linux\",\"操作系统\",\"计算机网络\" -Recurse -Filter \"*.md\" | Measure-Object' (execute)","Guardian Review (think)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command '$ErrorActionPreference=\"Stop\" $root=$PWD.Path $dest=Join-Path (Split-Path $root) \"StudyFlow-backup-20261219-2226\" New-Item -ItemType Directory -Path $dest | Out-Null robocopy \"$root\" \"$dest/vault\" /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NP if ($LASTEXITCODE -gt 7) {throw \"backup error\"} $files=Get-ChildItem -LiteralPath $root -Recurse -Force -File | ForEach-Object { $rel=$_.FullName.Substring($root.Length+1) $hash=(Get-FileHash -LiteralPath $_.FullName).Hash if ((Get-FileHash -LiteralPath \"$dest/vault/$rel\").Hash -ne $hash){throw \"mismatch $rel\"} [PSCustomObject]@{Path=$rel;SHA256=$hash} } $files | Export-Csv \"$dest/hashes.csv\" -Encoding UTF8 -NoTypeInformation $files.Count exit 0' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'New-Item -ItemType Directory -Path \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" | Select-Object FullName npm.cmd config get registry & \"D:/Users/czy/AppData/Local/Programs/Obsidian/Obsidian.com\" version Get-Content \".obsidian/types.json\" -Encoding utf8 Get-ChildItem \"C++\",\"C语言\",\"linux\" -Recurse -File -Filter \"*.md\" | ForEach-Object { $_.FullName.Substring($PWD.Path.Length+1) }' (execute)","Editing files (edit)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" npm.cmd install --no-fund --no-audit --fetch-retries=1 --fetch-timeout=15000' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command \"Set-Location \\\"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\\\" Select-String -Path \\\"node_modules/obsidian/obsidian.d.ts\\\" -Pattern \\\"raw'|editor-change|processFrontMatter|onLayoutReady|registerDomEvent|loadLocalStorage|saveLocalStorage|on\\\\(name: 'rename'\\\" | ForEach-Object {\"'$_.Line} Get-ChildItem \"$env:APPDATA/obsidian\" -Name | Select-Object -First 20 npm.cmd install --prefix \"C:/Users/czy/AppData/Local/Temp/sflow-2226/tools\" prettier@3.5.3 --no-audit --no-fund' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" Select-String -Path \"src/core.ts\" -Pattern \"fence\" Get-Content \"node_modules/obsidian/obsidian.d.ts\" | Select-String -Pattern \"getFrontMatterInfo|parseYaml|loadLocalStorage\" -Context 3,0 Get-ChildItem \"$env:APPDATA/obsidian\" -Name -Filter \"*.asar\"' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-ChildItem \"D:/Users/czy/AppData/Local/Programs/Obsidian/resources\" -Name Get-Content -Encoding utf8 \"C++/智能指针与内存管理/动态内存,内存泄漏.md\" -TotalCount 10 Get-ChildItem -Name -Force \"学习管理\" -ErrorAction SilentlyContinue' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" Select-String \"node_modules/obsidian/obsidian.d.ts\" -Pattern \"interface FrontMatterInfo\" -Context 0,20 Get-ChildItem \"D:/Users/czy/AppData/Local/Programs/Obsidian/resources\" | Select-Object Name,Length npm.cmd install --prefix \"C:/Users/czy/AppData/Local/Temp/sflow-2226/tools\" playwright-core@1.55.0 --no-audit --no-fund' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" npm.cmd run build Get-Date' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" node \"C:/Users/czy/AppData/Local/Temp/sflow-2226/tools/desktop.cjs\"' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" Get-ChildItem \"C:/Users/czy/AppData/Local/Temp/sflow-2226/profile\",\"C:/Users/czy/AppData/Local/Temp/sflow-2226/profileApp\" -ErrorAction SilentlyContinue | Select-Object Name Get-Content \"C:/Users/czy/AppData/Local/Temp/sflow-2226/profile/obsidian.json\" Get-Process Obsidian | Select-Object Id,MainWindowTitle' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" Get-Content \"C:/Users/czy/AppData/Local/Temp/sflow-2226/profile/obsidian.log\" -Tail 12 Get-Process Obsidian | Format-Table Id,MainWindowTitle' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" node \"C:/Users/czy/AppData/Local/Temp/sflow-2226/tools/launch.cjs\"' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" Get-Content -Encoding utf8 \"../../../学习管理/数据/events/2026-12/*.json\" | Select-Object -First 40' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command \"Set-Location \\\"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\\\" Select-String \\\"node_modules/obsidian/obsidian.d.ts\\\" -Pattern \\\"save\\\\(\\\\):|class Notice|class MarkdownView\\\" -Context 0,7 Get-ChildItem \\\"../../../学习管理/数据/events/2026-12\\\" -Name\" (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Set-Location \"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\" npm.cmd test' (execute)","\"C:\\\\WINDOWS\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\" -Command 'Get-Date -Format \"yyyy-MM-dd HH:mm:ss\" git status --short Get-Content \".obsidian/community-plugins.json\",\".obsidian/types.json\",\".gitignore\" -Encoding UTF8 Get-ChildItem \"C++\",\"C语言\",\"linux\" -Recurse -Filter \"*.md\" | ForEach-Object {$_.FullName.Substring($PWD.Path.Length+1).Replace(\"'\"\\\\\\\",\\\"/\\\")} Get-Content \\\"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow/package-lock.json\\\" -TotalCount 25 Get-ChildItem \\\"C:/Users/czy/AppData/Local/Temp/sflow-2226/test/.obsidian/plugins/study-flow\\\" -Name\" (execute)","[17 more tool calls]"]} -->
+[Timestamp: 2026/12/19 22:25:51]
