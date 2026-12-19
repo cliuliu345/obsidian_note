@@ -100,7 +100,7 @@
     "activeBackend": "codex",
     "backends": {
       "codex": {
-        "defaultMode": "plan"
+        "defaultMode": "auto"
       }
     },
     "debugFullFrames": true,

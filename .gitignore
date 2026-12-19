@@ -3,10 +3,3 @@
 .trash/
 Thumbs.db
 desktop.ini
-
-# StudyFlow 本机缓存与构建依赖
-/.obsidian/plugins/study-flow/node_modules/
-/.obsidian/plugins/study-flow/.cache/
-/.obsidian/plugins/study-flow/*.tsbuildinfo
-/.obsidian/plugins/study-flow/*.tmp
-/.obsidian/plugins/study-flow/*.js.map
