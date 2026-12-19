@@ -310,15 +310,290 @@ auto add = [](int a, int b)
 ```
 
 编译器可以自动推导返回值类型。
+## **第一个完整程序**
 
+创建 `lambda_basic.cpp`：
 
+```
+#include <iostream>
 
+int main()
+{
+    auto add = [](int a, int b)
+    {
+        return a + b;
+    };
 
+    auto isOK = [](int score)
+    {
+        return score >= 80;
+    };
 
+    std::cout << add(10, 20) << '\n';
 
+    std::cout << std::boolalpha;
+    std::cout << isOK(85) << '\n';
+    std::cout << isOK(60) << '\n';
 
+    return 0;
+}
+```
 
+编译：
 
+```
+g++ -std=c++17 -Wall -Wextra lambda_basic.cpp -o lambda_basic
+```
+
+运行：
+
+```
+./lambda_basic
+```
+
+预期输出：
+
+```
+30
+true
+false
+```
+
+这里要区分两个过程：
+
+```
+auto add = [](int a, int b)
+{
+    return a + b;
+};
+```
+
+这行代码是创建一个 Lambda 闭包对象，并没有执行函数体。
+
+```
+add(10, 20);
+```
+
+这行代码才是调用该对象，执行函数体。
+# **Lambda 的变量捕获**
+
+捕获是今天最重要的知识点。尤其是后面进入 Qt 多线程编程时，捕获方式会直接影响程序是否安全。
+
+## **4.1 不捕获** `[]`
+
+```
+int threshold = 200;
+
+auto judge = [](int duration)
+{
+    return duration > threshold; // 编译错误
+};
+```
+
+`threshold` 是外部局部变量，而 Lambda 没有捕获它，因此无法直接使用。
+
+可以将其通过参数传递进去：
+
+```
+auto judge = [](int duration, int threshold)
+{
+    return duration > threshold;
+};
+
+judge(250, 200);
+```
+
+也可以使用捕获。
+
+## **4.2 值捕获** `[变量名]`
+
+值捕获是在创建 Lambda 时，将变量的值复制到闭包对象中。
+
+```
+int threshold = 200;
+
+auto judge = [threshold](int duration)
+{
+    return duration > threshold;
+};
+
+threshold = 300;
+
+std::cout << judge(250);
+```
+
+输出：
+
+```
+1
+```
+
+为什么不是 0？
+
+因为 Lambda 创建时保存的阈值是 200，之后外部变量变为 300，不影响已经保存的副本。
+
+项目中适合使用值捕获的场景：
+
+- 固定某次检测使用的阈值。
+    
+- 保存当前产品编号。
+    
+- 保存某次任务的必要配置。
+    
+- 避免回调依赖即将销毁的局部变量。
+
+注意：如果捕获的是指针，复制的只是指针地址，而不是指针指向的整个对象。
+## **引用捕获** `[&变量名]`
+
+引用捕获不会复制变量的值，而是通过引用访问原来的变量。
+
+```
+int threshold = 200;
+
+auto judge = [&threshold](int duration)
+{
+    return duration > threshold;
+};
+
+threshold = 300;
+
+std::cout << judge(250);
+```
+
+输出：
+
+```
+0
+```
+
+这次使用的是外部变量修改后的值 300。
+![[Pasted image 20261219143258.png]]
+引用捕获也可以修改外部变量：
+
+```
+int ngCount = 0;
+
+auto recordNG = [&ngCount]()
+{
+    ++ngCount;
+};
+
+recordNG();
+recordNG();
+
+std::cout << ngCount;
+```
+
+输出：
+
+```
+2
+```
+## **4.5 默认捕获与混合捕获**
+
+|捕获方式|含义|
+|---|---|
+|`[]`|不捕获外部局部变量|
+|`[x]`|按值捕获 x|
+|`[&x]`|按引用捕获 x|
+|`[=]`|按值隐式捕获需要捕获的变量|
+|`[&]`|按引用隐式捕获需要捕获的变量|
+|`[x, &y]`|x 按值捕获，y 按引用捕获|
+|`[=, &y]`|默认值捕获，y 除外|
+|`[&, x]`|默认引用捕获，x 除外|
+
+例如：
+
+```
+int threshold = 200;
+int slowCount = 0;
+
+auto judge = [threshold, &slowCount](int duration)
+{
+    if (duration > threshold)
+    {
+        ++slowCount;
+    }
+};
+
+judge(250);
+judge(100);
+judge(300);
+```
+
+最终 `slowCount` 为 2。
+
+这里推荐使用显式捕获：
+
+```
+[threshold, &slowCount]
+```
+
+而不是直接写：
+
+```
+[&]
+```
+
+因为显式捕获可以让阅读代码的人清楚知道哪些变量被复制、哪些变量可能被修改，尤其有利于大型工程和异步代码的维护。
+
+需要注意，默认捕获并不是无条件复制作用域中所有变量，而是根据 Lambda 中对变量的使用进行隐式捕获。
+
+## **mutable 关键字**
+
+默认情况下，Lambda 不能修改它按值捕获的普通变量副本。
+
+```
+int count = 0;
+
+auto func = [count]()
+{
+    ++count;  // 编译错误
+};
+```
+
+如果确实需要修改副本，就使用 `mutable`。
+
+```
+#include <iostream>
+
+int main()
+{
+    int count = 0;
+
+    auto func = [count]() mutable
+    {
+        ++count;
+        std::cout << "Inside: " << count << '\n';
+    };
+
+    func();
+    func();
+    func();
+
+    std::cout << "Outside: " << count << '\n';
+
+    return 0;
+}
+```
+
+输出：
+
+```
+Inside: 1
+Inside: 2
+Inside: 3
+Outside: 0
+```
+
+注意两点：
+
+1. Lambda 内部维护的副本可以在多次调用之间保留状态。
+    
+2. `mutable` 不会把值捕获变成引用捕获，外部 `count` 仍然是 0。
+    
+
+在后面的闭包原理中，就能理解为什么会有这种限制。
 
 
 
