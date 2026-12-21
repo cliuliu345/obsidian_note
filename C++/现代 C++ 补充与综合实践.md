@@ -500,10 +500,82 @@ void func(string&& s) {
 
 将 `s` 设计为左值，就可以让程序员主动决定什么时候转移资源。
 
+## **完整实验：观察函数重载**
 
+创建 `day07_reference.cpp`：
 
+```
+#include <iostream>
+#include <utility>
 
+void test(int& value)
+{
+    std::cout << "Left value: " << value << '\n';
+}
 
+void test(int&& value)
+{
+    std::cout << "Right value: " << value << '\n';
+}
 
+int main()
+{
+    int a = 10;
 
+    // 1. 传入左值
+    test(a);
+
+    // 2. 传入右值
+    test(100);
+
+    // 3. 定义右值引用
+    int&& ref = 200;
+
+    // 4. 具名右值引用表达式是左值
+    test(ref);
+
+    // 5. 使用 std::move
+    test(std::move(ref));
+
+    // 6. 将普通左值转换为右值类别
+    test(std::move(a));
+
+    std::cout << "a = " << a << '\n';
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra day07_reference.cpp -o day07_reference
+
+./day07_reference
+```
+
+预期输出：
+
+```
+Left value: 10
+Right value: 100
+Left value: 200
+Right value: 200
+Right value: 10
+a = 10
+```
+
+最后一行为什么仍然输出 `a = 10`？
+
+因为我们只是使用 `std::move(a)` 改变了表达式的值类别，随后调用的 `test()` 也仅仅读取了数据进行了打印，并没有修改 `a`,更没有进行资源转移.
+
+```
+vector<int> a = {1, 2, 3};
+
+vector<int>&& b = std::move(a);  // 仅绑定引用，没有移动资源
+
+vector<int> c = std::move(a);    // 调用移动构造，转移资源
+```
+
+**所以，资源转移并不是右值引用自动完成的，而是移动构造函数内部的代码实现的。** `std::move` 只是让编译器能够选择这个移动构造函数。
 
