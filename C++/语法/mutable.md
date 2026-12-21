@@ -35,7 +35,7 @@ public:
 
 **可以理解为** `mutable` **为成员变量提供了一个不受对象 const 限制的特权。**
 ## **在 const 对象中使用**
-
+一、
 ```
 #include <iostream>
 using namespace std;
@@ -61,57 +61,36 @@ int main() {
 ```
 200
 ```
-## **实际应用场景**
-
-比如，我们想记录一个成员函数被调用的次数：
+二、
 
 ```
-class Student {
+class CameraConfig
+{
 private:
-    int score = 90;
-    mutable int count = 0;
+    int exposure_ = 100;
+
+    mutable int readCount_ = 0;
 
 public:
-    int getScore() const {
-        count++;
-        return score;
+    int getExposure() const
+    {
+        ++readCount_;
+
+        return exposure_;
     }
 
-    int getCount() const {
-        return count;
+    int getReadCount() const
+    {
+        return readCount_;
     }
 };
-
-int main() {
-    const Student stu;
-
-    stu.getScore();
-    stu.getScore();
-    stu.getScore();
-
-    cout << stu.getCount() << endl;
-}
 ```
 
-输出：
+虽然 `getExposure()` 是常量成员函数，但是它仍然可以修改 `readCount_`，因为这个成员被 `mutable` 修饰。
 
-```
-3
-```
+这种设计可以用于访问次数统计、缓存管理等场景。
 
-虽然 `getScore()` 是 `const` 成员函数，但是我们希望在不改变学生成绩的情况下，记录查询次数。
-
-这就是 `mutable` 的典型用途：**允许修改对象的辅助信息，而不改变对象的逻辑状态。**
-
-常见应用包括：
-
-- 记录访问次数
-    
-- 缓存计算结果
-    
-- 日志统计
-    
-- 在 `const` 成员函数中使用互斥锁
+不建议为了绕过 `const` 的限制而随意使用 `mutable`。它也不会提供线程同步能力。
 ## **mutable 在 Lambda 表达式中的用法**
 
 C++11 中，`mutable` 还可以用于 Lambda 表达式。

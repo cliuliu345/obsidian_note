@@ -1,3 +1,6 @@
+---
+最近学习日期: 2026-12-21
+---
 `const` 是一个类型限定符，主要用于表示**只读**，限制程序通过某个变量、指针或引用修改数据。
 ## const 修饰普通变量
 
@@ -170,3 +173,111 @@ constexpr int c = 10; // 正确
 ```
 
 因此，`const` 变量不一定是编译期常量。
+
+## **const 对象**
+
+假设我们定义一个类：
+
+```
+class CameraConfig
+{
+private:
+    int exposure_ = 100;
+
+public:
+    void setExposure(int exposure)
+    {
+        exposure_ = exposure;
+    }
+
+    int getExposure() const
+    {
+        return exposure_;
+    }
+};
+```
+
+创建一个普通对象：
+
+```
+CameraConfig config;
+
+config.setExposure(200);
+config.getExposure();
+```
+
+两个函数都可以调用。
+
+但如果创建的是常量对象：
+
+```
+const CameraConfig config;
+```
+
+那么：
+
+```
+config.getExposure();  // 正确
+
+config.setExposure(200);  // 编译错误
+```
+
+原因是常量对象只能调用其常量成员函数（以及不依赖对象的静态成员函数等）。
+
+这个特性在实际工程中非常有用，因为我们可以明确区分某个模块是读取配置，还是需要修改配置。
+## **为什么类的成员函数需要正确使用 const？**
+
+看下面的教学示例：
+
+```
+class CameraConfig
+{
+private:
+    int exposure_ = 100;
+
+public:
+    int getExposure()
+    {
+        return exposure_;
+    }
+};
+```
+
+注意，这里的 `getExposure()` 没有添加 `const`。
+
+现在编写一个普通函数：
+
+```
+void printConfig(const CameraConfig& config)
+{
+    std::cout << config.getExposure() << '\n';
+}
+```
+
+这段代码无法通过编译。
+
+为什么？
+
+因为 `printConfig()` 接收到的是 `CameraConfig` 的常量引用，但 `getExposure()` 被声明为普通成员函数。
+
+即使 `getExposure()` 的函数体实际上没有修改任何数据，编译器仍然不能允许这样调用。
+
+解决方法：
+
+```
+int getExposure() const
+{
+    return exposure_;
+}
+```
+
+所以在编写类时，我们应该养成一个习惯：
+
+**对于只读取对象状态、不需要修改普通成员变量的成员函数，尽量声明为 const。**
+
+
+
+
+
+
+
