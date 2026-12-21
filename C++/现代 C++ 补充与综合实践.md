@@ -698,4 +698,97 @@ callback_ = std::move(cb);   // 移动赋值
 
 **一句话总结：由于局部参数** `cb` **在函数结束后就会被销毁，因此使用** `std::move` **让** `callback_` **通过移动赋值接管其回调资源，避免不必要的拷贝。**
 
+- **再举例两个函数重载**
+定义两个函数：
+
+```
+void print(std::string& str);
+
+void print(std::string&& str);
+```
+
+要求第一个函数输出 `Left:` 和字符串内容，第二个函数输出 `Right:` 和字符串内容。
+
+使用以下代码进行测试：
+
+```
+std::string name = "Camera";
+
+print(name);
+
+print(std::string("Inspection"));
+
+print(std::move(name));
+```
+
+预期输出：
+
+```
+Left: Camera
+Right: Inspection
+Right: Camera
+```
+为什么第二个是右值？
+
+因为第二个调用：
+
+```
+print(std::string("Inspection"));
+```
+
+其中的 `std::string("Inspection")` **直接创建了一个临时对象，它是纯右值（prvalue）**，因此匹配右值引用版本：
+
+```
+void print(std::string&& str);
+```
+
+对比下面两种写法。
+
+### **第一种：创建具名对象**
+
+```
+std::string name = "Camera";
+
+print(name);
+```
+
+`name` 是一个具有明确身份、可以反复访问的对象，因此表达式 `name` 是左值。
+
+### **第二种：直接创建临时对象**
+
+```
+print(std::string("Inspection"));
+```
+
+没有定义变量来保存这个 `string` 对象，而是直接构造一个临时对象传入函数。
+
+这条语句执行结束后，临时对象就会被销毁，因此可以放心利用它的资源。
+
+### **三种调用对比**
+
+|调用方式|值类别|原因|
+|---|---|---|
+|`print(name)`|左值|通过变量名访问已有对象|
+|`print(std::string("Inspection"))`|纯右值|直接创建临时对象|
+|`print(std::move(name))`|将亡值|主动将左值转换为右值|
+
+**第二种本身就是右值，所以不需要使用** `std::move`**。**
+
+另外，调用右值引用版本的 `print` 并不会自动转移资源。如果函数内部只是打印字符串，那么就没有发生实际的移动操作。
+
+`std::move(name)` **本身不会改变** `name` **的内容，只会改变表达式的值类别。因为函数内部只是打印，没有进行资源转移，所以 `name` 不受影响。
+
+但是，如果执行：
+
+```
+std::string other = std::move(name);
+```
+
+就会调用 `std::string` 的移动构造函数，此时才会发生实际的移动，`name` 的内容**可能**发生变化。
+
+**记住：**`std::move` **只是允许移动，是否真正移动取决于后续执行的操作。**
+
+
+
+
 
