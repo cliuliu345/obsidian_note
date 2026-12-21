@@ -680,12 +680,11 @@ callback_ = std::move(cb);
 
 如果是自己编写的类，则可以根据资源管理的需要自行实现，也可以在满足条件时由编译器自动生成。
 
-### **与之前 vector 例子的区别**[[push_back()#**和左值、右值有关**]]
+### **与之前 vector 例子的区别**   [[push_back()#**和左值、右值有关**]]
 
 ```
 vector<int> b = std::move(a);  // 移动构造
 ```
-
 ```
 callback_ = std::move(cb);   // 移动赋值
 ```
