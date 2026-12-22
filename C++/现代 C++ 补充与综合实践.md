@@ -1936,12 +1936,40 @@ for (const auto& p : a) {
 - 思考：vector已经封装好了自身的内存管理和逐元素拷贝逻辑，减少了我们需要手动管理资源的情况，但体现在哪？
 [[vector，unique_ptr封装的意义]]
 
+## **原理思考题（重点）**
 
+假设我们需要处理一张 1920×1080 的灰度图像：
 
+```
+ImageBuffer a(1920 * 1080);
 
+ImageBuffer b = a;
+```
 
+请回答：
 
+1. 如果进行深拷贝，`b` 是否需要重新申请内存？
+    
+2. 需要复制多少字节的像素数据？
+    
+3. 如果 `a` 后续已经不需要使用了，这次数据复制是否有优化空间？
+    
+4. 如果直接将 `a.data_` 的地址交给 `b.data_`，为了避免重复释放，又应该如何处理 `a.data_`？
 
-
-
+1.需要 2.1920×1080字节
+3.有。可以使用**移动构造函数**，直接转移内存的所有权，而不需要复制像素数据。
+```
+ImageBuffer b = std::move(a);
+```
+前提是`ImageBuffer` 具有能够正确转移资源的移动构造函数。
+```
+// 移动构造函数
+    ImageBuffer(ImageBuffer&& other) noexcept
+        : data_(other.data_), size_(other.size_)
+    {
+        other.data_ = nullptr;
+        other.size_ = 0;
+    }
+```
+4.将 `a.data_` 设置为 `nullptr`，同时将 `a.size_` 设置为 0，使 `a` 不再拥有原来的内存。
 
