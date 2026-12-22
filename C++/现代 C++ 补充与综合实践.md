@@ -2980,7 +2980,144 @@ countByStatus(records, InspectionStatus::ERROR);
 
 这样就实现了代码复用。
 
+## **完整教学示例**
 
+创建 `day07_inspection_status.cpp`：
+
+```
+#include <iostream>
+#include <string>
+#include <vector>
+#include <algorithm>
+#include <cstddef>
+
+// 检测状态
+enum class InspectionStatus
+{
+    OK,
+    NG,
+    ERROR,
+    TIMEOUT
+};
+
+// 检测记录
+struct InspectionRecord
+{
+    int id;
+    std::string product;
+    InspectionStatus status;
+    int duration;
+};
+
+// 枚举转换为字符串
+const char* statusToString(InspectionStatus status)
+{
+    switch (status)
+    {
+        case InspectionStatus::OK:
+            return "OK";
+
+        case InspectionStatus::NG:
+            return "NG";
+
+        case InspectionStatus::ERROR:
+            return "ERROR";
+
+        case InspectionStatus::TIMEOUT:
+            return "TIMEOUT";
+    }
+
+    return "UNKNOWN";
+}
+
+// 输出检测记录
+void printRecord(const InspectionRecord& r)
+{
+    std::cout << r.id << ' '
+              << r.product << ' '
+              << statusToString(r.status) << ' '
+              << r.duration << "ms\n";
+}
+
+// 根据检测状态统计数量
+std::size_t countByStatus(
+    const std::vector<InspectionRecord>& records,
+    InspectionStatus target)
+{
+    return std::count_if(
+        records.begin(),
+        records.end(),
+        [target](const InspectionRecord& r)
+        {
+            return r.status == target;
+        }
+    );
+}
+
+int main()
+{
+    std::vector<InspectionRecord> records =
+    {
+        {1, "A", InspectionStatus::OK, 120},
+        {2, "B", InspectionStatus::NG, 180},
+        {3, "C", InspectionStatus::ERROR, 50},
+        {4, "A", InspectionStatus::TIMEOUT, 500},
+        {5, "B", InspectionStatus::OK, 150},
+        {6, "C", InspectionStatus::NG, 200}
+    };
+
+    // 输出全部记录
+    for (const auto& r : records)
+    {
+        printRecord(r);
+    }
+
+    std::cout << "Total: "
+              << records.size() << '\n';
+
+    std::cout << "OK count: "
+              << countByStatus(records, InspectionStatus::OK)
+              << '\n';
+
+    std::cout << "NG count: "
+              << countByStatus(records, InspectionStatus::NG)
+              << '\n';
+
+    std::cout << "Error count: "
+              << countByStatus(records, InspectionStatus::ERROR)
+              << '\n';
+
+    std::cout << "Timeout count: "
+              << countByStatus(records, InspectionStatus::TIMEOUT)
+              << '\n';
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra day07_inspection_status.cpp -o day07_status
+
+./day07_status
+```
+
+预期输出：
+
+```
+1 A OK 120ms
+2 B NG 180ms
+3 C ERROR 50ms
+4 A TIMEOUT 500ms
+5 B OK 150ms
+6 C NG 200ms
+Total: 6
+OK count: 2
+NG count: 2
+Error count: 1
+Timeout count: 1
+```
 
 
 
