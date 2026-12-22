@@ -2751,14 +2751,234 @@ std::cout << value << '\n';
 |隐式转换为整数|可以|不可以|
 |不同枚举类型直接比较|某些情况下可以|不可以|
 |现代 C++ 工程中使用|兼容旧接口等场景|通常优先选择|
+## **enum class 与 switch 结合使用**
 
+假设我们需要根据检测状态执行不同的操作。
 
+最适合的是之前学过的 `switch` 语句。
 
+创建 `day07_enum.cpp`：
 
+```
+#include <iostream>
 
+enum class InspectionStatus
+{
+    OK,
+    NG,
+    ERROR,
+    TIMEOUT
+};
 
+void handleResult(InspectionStatus status)
+{
+    switch (status)
+    {
+        case InspectionStatus::OK:
+            std::cout << "Product passed\n";
+            break;
 
+        case InspectionStatus::NG:
+            std::cout << "Product rejected\n";
+            break;
 
+        case InspectionStatus::ERROR:
+            std::cout << "Inspection error\n";
+            break;
+
+        case InspectionStatus::TIMEOUT:
+            std::cout << "Inspection timeout\n";
+            break;
+    }
+}
+
+int main()
+{
+    handleResult(InspectionStatus::OK);
+
+    handleResult(InspectionStatus::NG);
+
+    handleResult(InspectionStatus::ERROR);
+
+    handleResult(InspectionStatus::TIMEOUT);
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra day07_enum.cpp -o day07_enum
+
+./day07_enum
+```
+
+预期输出：
+
+```
+Product passed
+Product rejected
+Inspection error
+Inspection timeout
+```
+这种枚举加 `switch` 的写法，在嵌入式设备状态管理、通信协议处理、检测结果分发中会经常使用。
+
+## **综合实践：升级上一节的检测记录**
+
+这一次我们不引入完整的质检管理类，先修改数据结构和查询逻辑，确认理解后再整合。
+### **第一步：修改结构体**
+
+原来的写法：
+
+```
+struct InspectionRecord
+{
+    int id;
+    std::string product;
+    bool ok;
+    int duration;
+};
+```
+
+修改为：
+
+```
+struct InspectionRecord
+{
+    int id;
+    std::string product;
+    InspectionStatus status;
+    int duration;
+};
+```
+
+创建对象的方式也随之改变。
+
+原来：
+
+```
+InspectionRecord r = {1, "A", true, 120};
+```
+
+现在：
+
+```
+InspectionRecord r =
+{
+    1,
+    "A",
+    InspectionStatus::OK,
+    120
+};
+```
+
+虽然代码变长了一些，但业务含义更加清晰。
+### **第二步：封装枚举转字符串函数**
+
+如果直接使用 `std::cout` 输出 `InspectionStatus`，默认情况下会编译失败。
+
+因此我们编写一个转换函数：
+
+```
+const char* statusToString(InspectionStatus status)
+{
+    switch (status)
+    {
+        case InspectionStatus::OK:
+            return "OK";
+
+        case InspectionStatus::NG:
+            return "NG";
+
+        case InspectionStatus::ERROR:
+            return "ERROR";
+
+        case InspectionStatus::TIMEOUT:
+            return "TIMEOUT";
+    }
+
+    return "UNKNOWN";
+}
+```
+
+这里使用 `const char*` 返回字符串字面量。
+
+由于每个 `case` 中都执行了 `return`，所以不需要再编写 `break`。
+
+有了这个函数之后，输出检测记录就很简单了。
+
+```
+void printRecord(const InspectionRecord& r)
+{
+    std::cout << r.id << ' '
+              << r.product << ' '
+              << statusToString(r.status) << ' '
+              << r.duration << "ms\n";
+}
+```
+### **第三步：修改 Lambda 查询条件**
+
+回顾 Day 6 中统计 NG 数量的代码：
+
+```
+auto ngCount = std::count_if(
+    records.begin(),
+    records.end(),
+    [](const InspectionRecord& r)
+    {
+        return !r.ok;
+    }
+);
+```
+
+现在不再使用 `bool ok`，只需要修改 Lambda 内部的判断条件：
+
+```
+auto ngCount = std::count_if(
+    records.begin(),
+    records.end(),
+    [](const InspectionRecord& r)
+    {
+        return r.status == InspectionStatus::NG;
+    }
+);
+```
+
+STL 算法的使用方式完全没有发生变化。
+### **第四步：进一步封装通用统计函数**
+
+既然需要分别统计 OK、NG、ERROR 和 TIMEOUT 的数量，是否需要编写四个几乎完全相同的函数？
+
+其实可以利用 Day 6 学习的 Lambda 捕获机制，编写一个通用函数。
+
+```
+std::size_t countByStatus(
+    const std::vector<InspectionRecord>& records,
+    InspectionStatus target)
+{
+    return std::count_if(
+        records.begin(),
+        records.end(),
+        [target](const InspectionRecord& r)
+        {
+            return r.status == target;
+        }
+    );
+}
+```
+
+调用时根据需要传入不同的枚举项：
+
+```
+countByStatus(records, InspectionStatus::OK);
+
+countByStatus(records, InspectionStatus::NG);
+
+countByStatus(records, InspectionStatus::ERROR);
+```
+
+这样就实现了代码复用。
 
 
 
