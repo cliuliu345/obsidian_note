@@ -2191,10 +2191,220 @@ ImageBuffer(ImageBuffer&& other) noexcept;
 
 因此，合理使用 `noexcept` 有助于标准库选择高效的移动操作。
 
-异常的详细原理留到 Day 7 第六阶段学习。
+异常的详细原理留到第六阶段学习。
+# **综合实践：完善 ImageBuffer 类**
 
+继续使用上一阶段的程序。
 
+本次只新增三个成员函数：
 
+```
+// 移动构造
+ImageBuffer(ImageBuffer&& other) noexcept;
+
+// 移动赋值
+ImageBuffer& operator=(ImageBuffer&& other) noexcept;
+
+// 获取缓冲区地址，方便观察资源是否发生转移
+const unsigned char* getData() const;
+```
+完整代码：
+```
+#include <iostream>
+#include <cstddef>
+#include <cassert>
+#include <utility>
+
+class ImageBuffer
+{
+private:
+    std::size_t size_;
+    unsigned char* data_;
+
+public:
+    // 普通构造函数
+    ImageBuffer(std::size_t size)
+        : size_(size),
+          data_(new unsigned char[size]{})
+    {
+    }
+
+    // 拷贝构造函数
+    ImageBuffer(const ImageBuffer& other)
+        : size_(other.size_),
+          data_(new unsigned char[other.size_])
+    {
+        for (std::size_t i = 0; i < size_; ++i)
+        {
+            data_[i] = other.data_[i];
+        }
+    }
+
+    // 拷贝赋值运算符
+    ImageBuffer& operator=(const ImageBuffer& other)
+    {
+        if (this == &other)
+        {
+            return *this;
+        }
+
+        auto newData = new unsigned char[other.size_];
+
+        for (std::size_t i = 0; i < other.size_; ++i)
+        {
+            newData[i] = other.data_[i];
+        }
+
+        delete[] data_;
+
+        data_ = newData;
+        size_ = other.size_;
+
+        return *this;
+    }
+
+    // 新增：移动构造函数
+    ImageBuffer(ImageBuffer&& other) noexcept
+        : size_(other.size_),
+          data_(other.data_)
+    {
+        other.size_ = 0;
+        other.data_ = nullptr;
+    }
+
+    // 新增：移动赋值运算符
+    ImageBuffer& operator=(ImageBuffer&& other) noexcept
+    {
+        if (this == &other)
+        {
+            return *this;
+        }
+
+        delete[] data_;
+
+        size_ = other.size_;
+        data_ = other.data_;
+
+        other.size_ = 0;
+        other.data_ = nullptr;
+
+        return *this;
+    }
+
+    // 修改像素
+    void setPixel(std::size_t index, unsigned char value)
+    {
+        assert(index < size_);
+
+        data_[index] = value;
+    }
+
+    // 获取缓冲区大小
+    std::size_t getSize() const
+    {
+        return size_;
+    }
+
+    // 新增：获取缓冲区地址
+    const unsigned char* getData() const
+    {
+        return data_;
+    }
+
+    // 输出像素数据
+    void print() const
+    {
+        for (std::size_t i = 0; i < size_; ++i)
+        {
+            std::cout << static_cast<int>(data_[i])
+                      << ' ';
+        }
+
+        std::cout << '\n';
+    }
+
+    // 析构函数
+    ~ImageBuffer()
+    {
+        delete[] data_;
+    }
+};
+
+int main()
+{
+    ImageBuffer a(4);
+
+    a.setPixel(0, 10);
+    a.setPixel(1, 20);
+    a.setPixel(2, 30);
+    a.setPixel(3, 40);
+
+    // 保存原始缓冲区的地址，用于验证
+    const auto* oldData = a.getData();
+
+    // 1. 移动构造
+    ImageBuffer b = std::move(a);
+
+    std::cout << std::boolalpha;
+
+    std::cout << "a size: "
+              << a.getSize() << '\n';
+
+    std::cout << "b size: "
+              << b.getSize() << '\n';
+
+    std::cout << "a is null: "
+              << (a.getData() == nullptr) << '\n';
+
+    std::cout << "Same buffer: "
+              << (b.getData() == oldData) << '\n';
+
+    std::cout << "b: ";
+    b.print();
+
+    // 2. 移动赋值
+    ImageBuffer c(2);
+
+    c = std::move(b);
+
+    std::cout << "b size: "
+              << b.getSize() << '\n';
+
+    std::cout << "c size: "
+              << c.getSize() << '\n';
+
+    std::cout << "Same buffer: "
+              << (c.getData() == oldData) << '\n';
+
+    std::cout << "c: ";
+    c.print();
+
+    return 0;
+}
+```
+## **编译运行**
+
+```
+g++ -std=c++17 -Wall -Wextra -g day07_move.cpp -o day07_move
+
+./day07_move
+```
+
+本例已使用 G++、C++17 进行实际编译和运行验证。
+
+输出：
+
+```
+a size: 0
+b size: 4
+a is null: true
+Same buffer: true
+b: 10 20 30 40
+b size: 0
+c size: 4
+Same buffer: true
+c: 10 20 30 40
+```
 
 
 
