@@ -1,7 +1,7 @@
 ---
 复习日期: 2026-12-22
 首次学习日期: 2026-12-21
-最近学习日期: 2026-12-21
+最近学习日期: 2026-12-22
 ---
 # **第一阶段：const 的深入理解** [[const]] [[mutable]]
 
@@ -973,6 +973,384 @@ test(std::move(ref));  // 输出：右值
 |`std::move(ref)`|右值|
 
 **一句话总结：**`&&` **决定引用如何绑定对象，而** `ref` **作为具名表达式属于左值，决定了后续使用它时如何匹配函数重载。**
+
+# **第三阶段：拷贝构造、拷贝赋值与深浅拷贝**
+
+## **拷贝构造函数**
+
+假设我们已经定义了一个类：
+
+```
+class CameraConfig
+{
+private:
+    int exposure_;
+
+public:
+    CameraConfig(int exposure)
+        : exposure_(exposure)
+    {
+    }
+};
+```
+
+创建对象：
+
+```
+CameraConfig config1(100);
+```
+
+这里调用的是普通构造函数。
+
+现在使用已有对象初始化另一个新对象：
+
+```
+CameraConfig config2 = config1;
+```
+
+这里调用的就是**拷贝构造函数（Copy Constructor）**。
+
+拷贝构造函数的常见形式：
+
+```
+类名(const 类名& other);
+```
+
+例如：
+
+```
+CameraConfig(const CameraConfig& other)
+{
+    exposure_ = other.exposure_;
+}
+```
+
+或者使用成员初始化列表：
+
+```
+CameraConfig(const CameraConfig& other)
+    : exposure_(other.exposure_)
+{
+}
+```
+
+推荐第二种写法，因为它直接初始化成员，而不是先默认初始化再赋值。
+
+### **为什么参数是 const 引用？**
+
+```
+const CameraConfig& other
+```
+
+包含两个重要设计：
+
+- 使用 `&`，避免在传递原对象时又进行一次对象拷贝。
+    
+- 使用 `const`，限制通过该引用修改原对象，同时能够接收 const 对象。
+    
+
+假如拷贝时需要修改原对象，就不符合普通拷贝的设计目的。
+## **完整实验：观察拷贝构造函数**
+
+创建 `day07_copy.cpp`：
+
+```
+#include <iostream>
+
+class CameraConfig
+{
+private:
+    int exposure_;
+
+public:
+    // 普通构造函数
+    CameraConfig(int exposure)
+        : exposure_(exposure)
+    {
+        std::cout << "Constructor\n";
+    }
+
+    // 拷贝构造函数
+    CameraConfig(const CameraConfig& other)
+        : exposure_(other.exposure_)
+    {
+        std::cout << "Copy constructor\n";
+    }
+
+    void setExposure(int exposure)
+    {
+        exposure_ = exposure;
+    }
+
+    int getExposure() const
+    {
+        return exposure_;
+    }
+
+    ~CameraConfig()
+    {
+        std::cout << "Destructor\n";
+    }
+};
+
+int main()
+{
+    CameraConfig config1(100);
+
+    CameraConfig config2 = config1;
+
+    config2.setExposure(200);
+
+    std::cout << "config1: "
+              << config1.getExposure() << '\n';
+
+    std::cout << "config2: "
+              << config2.getExposure() << '\n';
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra day07_copy.cpp -o day07_copy
+
+./day07_copy
+```
+
+预期输出：
+
+```
+Constructor
+Copy constructor
+config1: 100
+config2: 200
+Destructor
+Destructor
+```
+
+下面三种写法，在本例中都会调用拷贝构造函数：
+
+```
+CameraConfig config2 = config1;
+
+CameraConfig config3(config1);
+
+CameraConfig config4{config1};
+```
+
+它们的共同点是：**使用一个已有对象初始化一个新对象。**
+## **拷贝赋值运算符**
+
+注意下面两种代码的区别。
+
+第一种：
+
+```
+CameraConfig config1(100);
+
+CameraConfig config2 = config1;
+```
+
+第二种：
+
+```
+CameraConfig config1(100);
+CameraConfig config2(200);
+
+config2 = config1;
+```
+
+虽然两种都出现了等号，但调用的函数不同。
+![[Pasted image 20261222121723.png]]
+
+拷贝赋值运算符的常见形式：
+
+```
+CameraConfig& operator=(const CameraConfig& other)
+{
+    exposure_ = other.exposure_;
+
+    return *this;
+}
+```
+
+这里出现了运算符重载 `operator=`。
+
+可以把它暂时理解为一个特殊的成员函数，当两个对象执行赋值操作时，编译器会选择合适的赋值运算符。
+
+例如：
+
+```
+config2 = config1;
+```
+
+在这里相当于：
+
+```
+config2.operator=(config1);
+```
+
+### **为什么返回 *this？**
+
+之前学习过的 `this` 指针吗？
+
+```
+this
+```
+
+指向当前对象。
+
+```
+*this
+```
+
+表示当前对象本身。
+
+返回当前对象的引用，可以支持连续赋值：
+
+```
+config3 = config2 = config1;
+```
+
+也避免了为了返回结果而额外复制对象。
+### **自我赋值检查**
+
+拷贝赋值中经常看到：
+
+```
+if (this != &other)
+{
+    exposure_ = other.exposure_;
+}
+
+return *this;
+```
+
+这是为了处理：
+
+```
+config1 = config1;
+```
+
+对于只有整数成员的简单对象，自我赋值检查不是必需的。
+
+但是对于拥有动态内存的类，这个问题就必须认真处理，后面会实际看到原因。
+## **修改上一个实验**
+
+在刚才的 `CameraConfig` 类的 `public` 部分中加入：
+
+```
+CameraConfig& operator=(const CameraConfig& other)
+{
+    std::cout << "Copy assignment\n";
+
+    if (this != &other)
+    {
+        exposure_ = other.exposure_;
+    }
+
+    return *this;
+}
+```
+
+然后将 `main()` 修改为：
+
+```
+int main()
+{
+    CameraConfig config1(100);
+
+    CameraConfig config2 = config1;
+
+    CameraConfig config3(300);
+
+    config3 = config1;
+
+    return 0;
+}
+```
+
+预期输出：
+
+```
+Constructor
+Copy constructor
+Constructor
+Copy assignment
+Destructor
+Destructor
+Destructor
+```
+
+最重要的区别总结：
+
+|对比项|拷贝构造|拷贝赋值|
+|---|---|---|
+|目标对象是否已经存在|否|是|
+|作用|初始化新对象|更新已有对象|
+|函数名称|`CameraConfig()`|`operator=()`|
+|是否具有返回类型|否|通常返回对象引用|
+|示例|`CameraConfig b = a;`|`b = a;`|
+
+**不要根据有没有等号判断，而要根据目标对象是否正在初始化进行判断。**
+# **编译器默认提供的拷贝操作**
+
+你可能发现，之前 Day 6 的 `InspectionRecord` 结构体并没有编写拷贝构造函数，却依然能够进行拷贝。
+
+```
+InspectionRecord r1 = {1, "A", true, 120};
+
+InspectionRecord r2 = r1;
+```
+
+这是因为对于满足条件的类和结构体，编译器可以隐式生成拷贝构造函数和拷贝赋值运算符。
+
+这些默认拷贝操作会对成员逐个进行相应的拷贝。
+
+例如：
+
+```
+struct InspectionRecord
+{
+    int id;
+    std::string product;
+    bool ok;
+    int duration;
+};
+```
+
+其中：
+
+- `int` 成员复制数值。
+    
+- `bool` 成员复制布尔值。
+    
+- `std::string` 成员调用自身的拷贝操作。
+    
+
+因此这个结构体不需要我们手动编写拷贝构造函数。
+
+但是，当类中使用裸指针管理动态内存时，默认拷贝就可能出现问题。
+
+这就引出了浅拷贝和深拷贝。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
