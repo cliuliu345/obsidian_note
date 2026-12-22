@@ -1335,21 +1335,603 @@ struct InspectionRecord
 但是，当类中使用裸指针管理动态内存时，默认拷贝就可能出现问题。
 
 这就引出了浅拷贝和深拷贝。
+# **浅拷贝及其存在的问题（重点）**
 
+接下来我们设计一个 `ImageBuffer` 类，用来模拟视觉质检项目中的图像缓冲区。
 
+真实的图像数据可能拥有数百万个像素。为了便于学习，我们只模拟几个像素。
 
+先编写一个简单的类：
 
+```
+#include <cstddef>
 
+class ImageBuffer
+{
+private:
+    std::size_t size_;
+    unsigned char* data_;
 
+public:
+    ImageBuffer(std::size_t size)
+        : size_(size),
+          data_(new unsigned char[size]{})
+    {
+    }
 
+    ~ImageBuffer()
+    {
+        delete[] data_;
+    }
+};
+```
 
+这段代码应该不难理解：
 
+- `size_` 保存缓冲区大小。
+    
+- `data_` 保存动态分配的内存地址。
+    
+- 构造函数负责申请内存，并将元素初始化为零。
+    
+- 析构函数负责释放内存。
+    
 
+这就是 Day 5 学过的 RAII 思想。
 
+现在假设执行：
 
+```
+ImageBuffer a(4);
 
+ImageBuffer b = a;
+```
 
+由于我们没有自定义拷贝构造函数，编译器生成的拷贝操作会复制 `size_` 和 `data_`。
 
+但问题是，`data_` 是一个指针。
+
+复制指针只会复制其地址，而不会复制地址对应的内存数据。
+![[Pasted image 20261222123033.png]]
+这种只复制指针，不复制指针所指向的数据的方式，就是这里讨论的**浅拷贝（Shallow Copy）**。
+
+### **问题一：修改一个对象会影响另一个对象**
+
+例如：
+
+```
+a.data_[0] = 100;
+```
+
+如果能够通过成员函数完成这个修改，那么 `b` 访问同一块内存时，也会看到 100。
+
+因为两个指针指向的是同一个数据缓冲区。
+
+### **问题二：重复释放内存**
+
+这是更严重的问题。
+
+当对象 `b` 被销毁时：
+
+```
+delete[] data_;
+```
+
+原来的缓冲区被释放。
+
+当对象 `a` 随后被销毁时：
+
+```
+delete[] data_;
+```
+
+同一块内存又被释放了一次。
+![[Pasted image 20261222123100.png]]
+重复释放内存属于未定义行为，可能导致程序崩溃或破坏内存管理结构。
+# **深拷贝：如何解决浅拷贝的问题？**
+
+既然默认拷贝只复制指针，那么我们就自己定义拷贝构造函数。
+
+让新的对象：
+
+1. 获取原对象的数据大小。
+    
+2. 申请一块属于自己的内存。
+    
+3. 将原对象的所有数据复制到新内存。
+
+这就是**深拷贝（Deep Copy）**。
+
+```
+ImageBuffer(const ImageBuffer& other)
+    : size_(other.size_),
+      data_(new unsigned char[other.size_])
+{
+    for (std::size_t i = 0; i < size_; ++i)
+    {
+        data_[i] = other.data_[i];
+    }
+}
+```
+
+请注意，关键是这行代码：
+
+```
+data_(new unsigned char[other.size_])
+```
+
+我们没有直接复制 `other.data_` 的指针值，而是重新申请了一块内存。
+
+之后通过循环复制所有像素。
+
+经过深拷贝之后，两个 `ImageBuffer` 对象各自拥有独立的内存，可以分别修改和释放。
+## **深拷贝的拷贝赋值**
+
+现在拷贝构造的问题已经解决。
+
+但拷贝赋值仍然需要处理。
+
+```
+ImageBuffer a(4);
+
+ImageBuffer b(8);
+
+b = a;
+```
+
+注意，`b` 已经拥有一块大小为 8 的内存。
+
+如果直接给它重新分配内存：
+
+```
+data_ = new unsigned char[other.size_];
+```
+
+那么原来的内存地址就会丢失，导致内存泄漏。
+
+因此，我们需要完成以下步骤：
+
+1. 判断是否属于自我赋值。
+    
+2. 申请新的内存缓冲区。
+    
+3. 将原对象的数据复制到新缓冲区。
+    
+4. 释放当前对象原有的缓冲区。
+    
+5. 更新当前对象的指针和大小。
+    
+6. 返回当前对象的引用。
+    
+
+对应代码：
+
+```
+ImageBuffer& operator=(const ImageBuffer& other)
+{
+    // 1. 检查自我赋值
+    if (this == &other)
+    {
+        return *this;
+    }
+
+    // 2. 申请新的内存
+    auto newData = new unsigned char[other.size_];
+
+    // 3. 复制数据
+    for (std::size_t i = 0; i < other.size_; ++i)
+    {
+        newData[i] = other.data_[i];
+    }
+
+    // 4. 释放旧内存
+    delete[] data_;
+
+    // 5. 更新成员变量
+    data_ = newData;
+    size_ = other.size_;
+
+    // 6. 返回当前对象
+    return *this;
+}
+```
+
+### **为什么先申请新内存，再释放旧内存？**
+
+如果 `new` 申请内存失败，它可能抛出异常。
+
+此时，原对象的内存仍然没有被释放，因此原对象仍然有效。
+
+这是一种更稳妥的资源管理方式。
+
+### **为什么检查自我赋值？**
+
+例如：
+
+```
+a = a;
+```
+
+如果某个拷贝赋值实现没有考虑自我赋值，直接释放原内存后再读取 `other.data_`，就可能读取已经释放的内存。
+
+在当前先申请再复制的实现中，自我赋值检查主要还可以避免无意义的内存分配与复制。
+
+# **综合实践：实现安全的 ImageBuffer 类**
+
+现在将前面的代码逐步组合起来。
+
+这个程序是模拟图像缓冲区的教学示例，不是实际项目中的 OpenCV 源码。
+
+## **完整代码**
+
+创建 `day07_image_buffer.cpp`：
+
+```
+#include <iostream>
+#include <cstddef>
+#include <cassert>
+
+class ImageBuffer
+{
+private:
+    std::size_t size_;
+    unsigned char* data_;
+
+public:
+    // 普通构造函数
+    ImageBuffer(std::size_t size)
+        : size_(size),
+          data_(new unsigned char[size]{})
+    {
+        std::cout << "Constructor\n";
+    }
+
+    // 拷贝构造函数
+    ImageBuffer(const ImageBuffer& other)
+        : size_(other.size_),
+          data_(new unsigned char[other.size_])
+    {
+        for (std::size_t i = 0; i < size_; ++i)
+        {
+            data_[i] = other.data_[i];
+        }
+
+        std::cout << "Copy constructor\n";
+    }
+
+    // 拷贝赋值运算符
+    ImageBuffer& operator=(const ImageBuffer& other)
+    {
+        if (this == &other)
+        {
+            return *this;
+        }
+
+        auto newData = new unsigned char[other.size_];
+
+        for (std::size_t i = 0; i < other.size_; ++i)
+        {
+            newData[i] = other.data_[i];
+        }
+
+        delete[] data_;
+
+        data_ = newData;
+        size_ = other.size_;
+
+        std::cout << "Copy assignment\n";
+
+        return *this;
+    }
+
+    // 修改某个像素
+    void setPixel(std::size_t index, unsigned char value)
+    {
+        assert(index < size_);
+
+        data_[index] = value;
+    }
+
+    // 获取图像大小
+    std::size_t getSize() const
+    {
+        return size_;
+    }
+
+    // 输出缓冲区内容
+    void print() const
+    {
+        for (std::size_t i = 0; i < size_; ++i)
+        {
+            std::cout << static_cast<int>(data_[i])
+                      << ' ';
+        }
+
+        std::cout << '\n';
+    }
+
+    // 析构函数
+    ~ImageBuffer()
+    {
+        delete[] data_;
+
+        std::cout << "Destructor\n";
+    }
+};
+
+int main()
+{
+    // 1. 创建原始图像
+    ImageBuffer a(4);
+
+    a.setPixel(0, 10);
+    a.setPixel(1, 20);
+    a.setPixel(2, 30);
+    a.setPixel(3, 40);
+
+    // 2. 拷贝构造
+    ImageBuffer b = a;
+
+    // 3. 修改 b 的像素
+    b.setPixel(0, 100);
+
+    std::cout << "Image a: ";
+    a.print();
+
+    std::cout << "Image b: ";
+    b.print();
+
+    // 4. 创建已有对象
+    ImageBuffer c(2);
+
+    // 5. 拷贝赋值
+    c = a;
+
+    std::cout << "Image c: ";
+    c.print();
+
+    std::cout << "Size of c: "
+              << c.getSize() << '\n';
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra -g day07_image_buffer.cpp -o day07_image_buffer
+
+./day07_image_buffer
+```
+
+预期输出：
+
+```
+Constructor
+Copy constructor
+Image a: 10 20 30 40
+Image b: 100 20 30 40
+Constructor
+Copy assignment
+Image c: 10 20 30 40
+Size of c: 4
+Destructor
+Destructor
+Destructor
+```
+![[Pasted image 20261222123252.png]]
+```
+static_cast<int>(data_[i])
+```
+
+将 `unsigned char` 转换成整数输出，避免 `std::cout` 将其当作字符显示。
+
+```
+assert(index < size_);
+```
+
+用于在启用断言的调试环境中检查访问下标是否合法，需要 `<cassert>` 头文件。不过关闭断言后它不会进行检查，正式工程仍需根据业务要求处理越界问题。
+
+可能会产生一个疑问：
+
+前面已经学习了智能指针和 RAII，为什么这里又开始使用 `new` 和 `delete`？
+
+因为手动实现一次资源管理类，可以帮助你真正理解编译器默认拷贝的局限、深浅拷贝以及移动语义。
+
+**这是学习原理，不是推荐在实际项目中大量手动管理内存。**
+
+实际上，使用 `std::vector` 可以大幅简化刚才的类。
+
+```
+class ImageBuffer
+{
+private:
+    std::vector<unsigned char> data_;
+
+public:
+    ImageBuffer(std::size_t size)
+        : data_(size)
+    {
+    }
+};
+```
+
+对于这个类，我们不需要手动编写：
+
+- 析构函数。
+    
+- 拷贝构造函数。
+    
+- 拷贝赋值运算符。
+
+因为 `std::vector<unsigned char>` 已经实现了内存管理和元素拷贝。
+
+这就是后面要学习的 Rule of Zero（零法则）的基本思想。
+
+另外，并非所有浅拷贝都是错误的。后续学习 OpenCV 的 `cv::Mat` 时，你会接触到通过引用计数共享图像数据的机制，以及通过 `clone()` 获得独立图像数据的方式。
+
+现在不需要提前学习 OpenCV 的接口，只需要理解不同拷贝方式对应的所有权关系。
+
+- **思考（个人疑问）**
+
+**普通指针管理动态内存** 和vector都需要手动编写深拷贝 浅拷贝都支持 那他们有什么区别？
+
+**普通指针管理动态内存时，深拷贝需要手动实现；而** `vector` **默认就支持元素的拷贝，不需要再手动编写深拷贝。**
+
+不过，`vector` 能否复制元素指向的资源，取决于元素的类型。
+## **1. 普通指针：默认浅拷贝**
+
+```
+int* a = new int[3]{10, 20, 30};
+int* b = a;
+```
+![[Pasted image 20261222123914.png]]
+如果执行：
+
+```
+b[0] = 100;
+cout << a[0]; // 100
+```
+
+如果想实现深拷贝，就需要手动申请新内存，再复制数据：
+
+```
+int* b = new int[3];
+
+for (int i = 0; i < 3; i++) {
+    b[i] = a[i];
+}
+```
+
+还需要负责释放内存。
+
+## **2. vector 存储普通数据：自动复制数据**
+
+```
+vector<int> a = {10, 20, 30};
+vector<int> b = a;
+```
+![[Pasted image 20261222124126.png]]
+如果执行：
+
+```
+b[0] = 100;
+cout << a[0]; // 10
+```
+
+这里根本不需要自己申请内存或者编写拷贝构造函数，因为 `vector` 内部已经实现好了。
+
+- 这和之前的知识点联系起来`vector`**存储独占智能指针**不能push_back，因为push_back是自动复制数据，而`unique_ptr` 禁用了拷贝构造函数，但支持移动构造函数。
+
+```
+vector<unique_ptr<int>> v; // 正确
+
+auto p = make_unique<int>(10);
+
+v.push_back(p);            // 错误：尝试拷贝
+v.push_back(std::move(p)); // 正确：移动所有权
+```
+-  **如果拷贝整个 vector 呢？**
+
+```
+vector<unique_ptr<int>> v1;
+v1.push_back(make_unique<int>(10));
+
+vector<unique_ptr<int>> v2 = v1;            // 错误
+vector<unique_ptr<int>> v3 = std::move(v1); // 正确
+```
+
+因为 `vector` 的拷贝构造函数需要拷贝内部元素，而 `unique_ptr` 不允许拷贝。
+但是移动整个 `vector` 是可以的
+
+-  **vector 扩容时怎么办？**
+
+`vector` 扩容时，需要将原有元素转移到新的存储空间，但不一定要拷贝，也可以使用移动构造函数。因此，`unique_ptr` 不支持拷贝并不妨碍 `vector` 正常扩容。
+
+|操作|`vector<int>`|`vector<unique_ptr<int>>`|
+|---|---|---|
+|创建容器|✅|✅|
+|`push_back` 左值|✅|❌|
+|`push_back` 右值|✅|✅|
+|拷贝整个容器|✅|❌|
+|移动整个容器|✅|✅|
+|容器扩容|✅|✅|
+
+**核心理解：**`vector` **并不要求元素必须能够拷贝，而是你执行的具体操作决定了元素需要支持拷贝还是移动。**
+
+## **3. vector 存储指针：情况就不同了**
+
+```
+vector<int*> a;
+a.push_back(new int(10));
+
+vector<int*> b = a;
+```
+![[Pasted image 20261222124955.png]]
+
+此时：
+
+```
+*b[0] = 100;
+cout << *a[0]; // 100
+```
+
+`vector` 确实复制了所有元素，但是因为元素是指针，所以复制的是地址。
+
+如果想让指针指向的数据也被复制，就需要额外实现深拷贝逻辑。
+
+ **浅拷贝和深拷贝的写法**
+
+**浅拷贝：**
+
+```
+vector<int*> a;
+a.push_back(new int(10));
+a.push_back(new int(20));
+
+vector<int*> b = a;
+```
+
+**深拷贝：**
+
+```
+vector<int*> b;
+
+for (const auto* p : a) {
+    b.push_back(new int(*p));
+}
+```
+但是普通指针仍然需要手动释放：
+
+```
+for (auto p : a) {
+    delete p;
+}
+
+for (auto p : b) {
+    delete p;
+}
+```
+
+如果使用**unique_ptr 实现深拷贝**
+
+`unique_ptr` 虽然不允许拷贝自身，但允许我们复制它指向的数据，再创建一个新的智能指针。
+
+```
+vector<unique_ptr<int>> a;
+
+a.push_back(make_unique<int>(10));
+a.push_back(make_unique<int>(20));
+
+vector<unique_ptr<int>> b;
+
+for (const auto& p : a) {
+    b.push_back(make_unique<int>(*p));
+}
+```
+
+这里不需要手动 `delete`，而且异常发生时已创建的智能指针也能自动释放资源。
 
 
 
