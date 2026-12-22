@@ -3118,12 +3118,38 @@ NG count: 2
 Error count: 1
 Timeout count: 1
 ```
+## **思考题**
 
+观察以下代码：
 
+```
+enum class InspectionStatus
+{
+    OK = 0,
+    NG = 1,
+    ERROR = 5,
+    TIMEOUT
+};
 
+InspectionStatus status = InspectionStatus::TIMEOUT;
 
+std::cout << static_cast<int>(status) << '\n';
+```
 
+请回答：
 
+1. 最终输出的整数是多少？
+    
+2. 为什么不直接使用 `int` 保存检测状态？
+    
+3. 为什么 `status == 1` 无法编译？
+    
+4. 相比使用 `bool ok`，采用 `enum class` 对质检系统有什么好处？
+
+1.6  未显式赋值的枚举项，在前一个枚举项的值上加 1。
+2.整数含义不明确，使用枚举还能够增强类型安全性。
+3.`enum class` 不允许隐式转换为整数，因此不能直接与整数比较。
+4.防止名称冲突和隐式转换，从业务角度看，还可以区分 OK、NG、ERROR、TIMEOUT，而不局限于两种结果。
 
 
 
