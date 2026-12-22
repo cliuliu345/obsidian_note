@@ -2192,7 +2192,7 @@ ImageBuffer(ImageBuffer&& other) noexcept;
 因此，合理使用 `noexcept` 有助于标准库选择高效的移动操作。
 
 异常的详细原理留到第六阶段学习。
-# **综合实践：完善 ImageBuffer 类**
+## **综合实践：完善 ImageBuffer 类**
 
 继续使用上一阶段的程序。
 
