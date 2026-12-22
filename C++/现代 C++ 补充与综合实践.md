@@ -2517,6 +2517,252 @@ a.setPixel(0, 100);
 因为此时缓冲区可能为空，并不存在第一个像素。
 
 对于标准库中的许多类型，例如 `std::string`，移动后的对象通常处于**有效但具体值未指定的状态**，不能一律假定它们都是空的。
+## **原理思考题（重点）**
+
+假设使用我们今天编写的完整 `ImageBuffer` 类：
+
+```
+ImageBuffer a(4);
+
+ImageBuffer b = a;
+
+ImageBuffer c = std::move(a);
+
+ImageBuffer d(8);
+
+d = std::move(c);
+```
+
+请回答：
+
+1. `b` 的创建调用了什么函数？          
+    
+2. `c` 的创建调用了什么函数？
+    
+3. `d = std::move(c)` 调用了什么函数？
+    
+4. 所有操作完成后，`a`、`b`、`c`、`d` 的 `size_` 分别是多少？
+    
+5. 这四个对象此时一共拥有几块有效的图像缓冲区？
+
+1.拷贝构造   2.拷贝移动    3.移动赋值   4.a.size=0 b.size=4   5.2
+
+```
+enum InspectionStatus
+{
+    OK,
+    NG,
+    ERROR,
+    TIMEOUT
+};
+```
+
+使用方式：
+
+```
+InspectionStatus status = OK;
+```
+
+默认情况下，各枚举项的值依次为：
+
+```
+OK      = 0
+NG      = 1
+ERROR   = 2
+TIMEOUT = 3
+```
+
+也可以手动指定：
+
+```
+enum InspectionStatus
+{
+    OK = 0,
+    NG = 1,
+    ERROR = 10,
+    TIMEOUT = 20
+};
+```
+# **第五阶段：enum class 类型安全枚举**
+
+**回顾 C 语言中的 [[enum]]**
+普通枚举虽然比直接使用整数更清晰，但在 C++ 中仍然存在一些不足。
+### **问题一：枚举名称容易冲突**
+
+假设质检系统中还存在一个相机状态枚举：
+
+```
+enum InspectionStatus
+{
+    OK,
+    NG,
+    ERROR
+};
+
+enum CameraStatus
+{
+    OK,
+    DISCONNECTED,
+    ERROR
+};
+```
+
+如果在同一个作用域中定义它们，就会因为 `OK` 和 `ERROR` 重名而产生编译错误。
+
+### **问题二：可以隐式转换为整数**
+
+```
+InspectionStatus status = NG;
+
+int value = status;
+```
+
+这段代码可以编译。
+
+但在复杂工程中，枚举状态与普通整数随意混用，容易导致错误。
+## **C++11 的 enum class**
+
+为了解决上述问题，C++11 引入了作用域枚举，也就是我们常说的强类型枚举。
+
+```
+enum class InspectionStatus
+{
+    OK,
+    NG,
+    ERROR,
+    TIMEOUT
+};
+```
+
+使用时需要指定枚举类型：
+
+```
+InspectionStatus status = InspectionStatus::OK;
+```
+
+判断状态：
+
+```
+if (status == InspectionStatus::OK)
+{
+    std::cout << "Inspection passed\n";
+}
+```
+
+这里的 `::` 是作用域解析运算符。
+
+你可以理解为：使用属于 `InspectionStatus` 枚举类型的 `OK`。
+
+### **解决名称冲突**
+
+现在可以同时定义：
+
+```
+enum class InspectionStatus
+{
+    OK,
+    NG,
+    ERROR
+};
+
+enum class CameraStatus
+{
+    OK,
+    DISCONNECTED,
+    ERROR
+};
+```
+
+使用：
+
+```
+InspectionStatus result = InspectionStatus::OK;
+
+CameraStatus camera = CameraStatus::OK;
+```
+
+虽然两个枚举中都存在 `OK`，但是它们分别属于不同的作用域，不会发生冲突。
+
+两个枚举拥有各自独立的作用域。
+
+## **enum class 的类型安全**
+
+观察下面的代码：
+
+```
+enum class InspectionStatus
+{
+    OK,
+    NG,
+    ERROR,
+    TIMEOUT
+};
+
+InspectionStatus status = InspectionStatus::NG;
+```
+
+如果写成：
+
+```
+int value = status;
+```
+
+会产生编译错误。
+
+同样，下面的比较也无法通过编译：
+
+```
+if (status == 1)
+{
+}
+```
+
+正确写法：
+
+```
+if (status == InspectionStatus::NG)
+{
+}
+```
+
+如果确实需要将枚举转换为整数，可以显式转换：
+
+```
+int value = static_cast<int>(status);
+
+std::cout << value << '\n';
+```
+
+输出：
+
+```
+1
+```
+
+在这里，`static_cast` 是 C++ 的显式类型转换方式。
+
+### **enum 与 enum class 对比**
+
+|特性|普通 enum|enum class|
+|---|---|---|
+|C 语言支持|支持|不支持|
+|C++ 支持|支持|C++11 起支持|
+|枚举项作用域|可能污染外部作用域|独立作用域|
+|隐式转换为整数|可以|不可以|
+|不同枚举类型直接比较|某些情况下可以|不可以|
+|现代 C++ 工程中使用|兼容旧接口等场景|通常优先选择|
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
