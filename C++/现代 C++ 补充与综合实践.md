@@ -4042,8 +4042,116 @@ template <class T>
 对于这里的类型模板参数，两种写法含义相同。
 
 目前统一使用 `typename`，更容易理解它是在声明一个类型参数。
+## **第一个完整函数模板程序**
 
+创建 `day07_template.cpp`：
 
+```
+#include <iostream>
+#include <string>
+
+template <typename T>
+T getMax(T a, T b)
+{
+    return a > b ? a : b;
+}
+
+int main()
+{
+    std::cout << getMax(10, 20) << '\n';
+
+    std::cout << getMax(1.5, 2.5) << '\n';
+
+    std::cout << getMax(
+        std::string("Camera"),
+        std::string("Vision")
+    ) << '\n';
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra day07_template.cpp -o day07_template
+
+./day07_template
+```
+
+预期输出：
+
+```
+20
+2.5
+Vision
+```
+
+同一份模板分别支持了：
+
+- `int`
+    
+- `double`
+    
+- `std::string`
+    
+
+需要注意，模板并不是能够处理任何类型。
+
+这个函数使用了：
+
+```
+a > b
+```
+
+因此传入的数据类型必须支持相应的比较操作，否则实例化时就可能产生编译错误。
+## **模板类型推导**
+
+下面两种调用形式都可以使用。
+
+### **自动类型推导**
+
+```
+getMax(10, 20);
+```
+
+编译器根据参数推导出：
+
+```
+T = int
+```
+
+### **显式指定模板参数**
+
+```
+getMax<int>(10, 20);
+```
+
+这里不需要编译器推导，由我们明确指定 `T` 为 `int`。
+
+现在考虑一种特殊情况：
+
+```
+getMax(10, 2.5);
+```
+
+这段代码会编译失败。
+
+因为：
+
+- 第一个参数推导出的 `T` 是 `int`。
+    
+- 第二个参数推导出的 `T` 是 `double`。
+    
+- 但我们的模板只定义了一个 `T`。
+
+解决办法之一是显式指定类型：
+
+```
+getMax<double>(10, 2.5);
+```
+
+这样两个参数都按照 `double` 类型接收。
 
 
 
