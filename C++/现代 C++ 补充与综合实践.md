@@ -1,7 +1,7 @@
 ---
 复习日期: 2026-12-22
 首次学习日期: 2026-12-21
-最近学习日期: 2026-12-22
+最近学习日期: 2026-12-23
 ---
 # **第一阶段：const 的深入理解** [[const]] [[mutable]]
 
@@ -3150,6 +3150,738 @@ std::cout << static_cast<int>(status) << '\n';
 2.整数含义不明确，使用枚举还能够增强类型安全性。
 3.`enum class` 不允许隐式转换为整数，因此不能直接与整数比较。
 4.防止名称冲突和隐式转换，从业务角度看，还可以区分 OK、NG、ERROR、TIMEOUT，而不局限于两种结果。
+
+# **第六阶段：C++ 异常处理**
+
+## **为什么需要异常处理？**
+
+假设我们在编写一个图像检测函数。
+
+当检测失败时，程序需要通知调用者。
+
+你以前使用 C 语言时，可能会通过返回值表示错误：
+
+```
+int init_camera(int device_id)
+{
+    if (device_id < 0)
+    {
+        return -1;
+    }
+
+    return 0;
+}
+```
+
+调用时：
+
+```
+int ret = init_camera(-1);
+
+if (ret != 0)
+{
+    printf("Camera init failed\n");
+}
+```
+
+这种方式完全正确，而且在 Linux 系统编程中非常常见。
+
+例如：
+
+- `open()` 打开文件失败时返回 `-1`。
+    
+- `read()` 读取失败时返回 `-1`。
+    
+- `pthread_create()` 创建线程失败时返回相应的非零错误码。
+    
+
+但当函数调用层次越来越多时，每一层可能都需要检查并传递错误。
+
+```
+int captureImage()
+{
+    // 模拟图像采集失败
+    return -1;
+}
+
+int inspectProduct()
+{
+    if (captureImage() != 0)
+    {
+        return -1;
+    }
+
+    return 0;
+}
+
+int main()
+{
+    if (inspectProduct() != 0)
+    {
+        std::cout << "Inspection failed\n";
+    }
+}
+```
+
+C++ 除了支持这种错误返回方式之外，还提供了异常处理机制。
+## **try、throw、catch 基本语法**
+
+C++ 异常处理主要涉及三个关键字。
+
+|关键字|作用|
+|---|---|
+|`try`|包含可能抛出异常的代码|
+|`throw`|抛出异常|
+|`catch`|捕获并处理匹配的异常|
+
+先看一个最简单的完整示例：
+
+```
+#include <iostream>
+
+int main()
+{
+    try
+    {
+        std::cout << "Start inspection\n";
+
+        throw 100;
+
+        std::cout << "Inspection finished\n";
+    }
+    catch (int error)
+    {
+        std::cout << "Error code: "
+                  << error << '\n';
+    }
+
+    std::cout << "Program continues\n";
+
+    return 0;
+}
+```
+
+预期输出：
+
+```
+Start inspection
+Error code: 100
+Program continues
+```
+
+注意：
+
+```
+std::cout << "Inspection finished\n";
+```
+
+并没有执行。
+
+因为程序执行到：
+
+```
+throw 100;
+```
+
+时，会转入异常处理流程，找到能够处理这个异常的 `catch`。
+![[Pasted image 20261223171517.png]]
+C++ 支持抛出整数等类型，但实际开发通常使用标准异常类，以便携带更明确的错误信息。
+## **C++ 标准异常类**
+
+例如：
+
+```
+#include <stdexcept>
+```
+
+其中提供了多种常用异常类型。
+
+|异常类型|常见用途|
+|---|---|
+|`std::invalid_argument`|参数不合法|
+|`std::out_of_range`|访问范围越界|
+|`std::runtime_error`|程序运行过程中发生错误|
+|`std::logic_error`|程序逻辑或使用方式存在问题|
+|`std::bad_alloc`|动态内存分配失败，定义在 `<new>` 中|
+
+它们都直接或间接继承自 `std::exception`。
+![[Pasted image 20261223171558.png]]
+现在我们使用标准异常类改进前面的相机初始化示例。
+
+```
+#include <iostream>
+#include <stdexcept>
+
+void initCamera(int deviceId)
+{
+    if (deviceId < 0)
+    {
+        throw std::invalid_argument(
+            "Invalid camera device ID"
+        );
+    }
+
+    std::cout << "Camera initialized\n";
+}
+
+int main()
+{
+    try
+    {
+        initCamera(-1);
+    }
+    catch (const std::invalid_argument& e)
+    {
+        std::cout << e.what() << '\n';
+    }
+
+    return 0;
+}
+```
+
+预期输出：
+
+```
+Invalid camera device ID
+```
+
+### **重点理解 e.what()**
+
+```
+throw std::invalid_argument(
+    "Invalid camera device ID"
+);
+```
+
+创建并抛出一个异常对象，其中包含错误信息。
+
+而：
+
+```
+catch (const std::invalid_argument& e)
+```
+
+捕获该异常对象。
+
+通过：
+
+```
+e.what()
+```
+
+可以获取它携带的错误信息。
+
+### **为什么使用 const 引用捕获异常？**
+
+```
+catch (const std::exception& e)
+```
+
+这里与你之前学习的常量引用和继承知识有关。
+
+- 避免额外复制异常对象。
+    
+- 不通过引用修改异常对象。
+    
+- 捕获基类引用时，可以保留派生类异常对象的多态行为，避免对象切片。
+    
+
+这是工程中非常常见的写法。
+## **捕获多种异常**
+
+一个 `try` 块可以对应多个 `catch`。
+
+```
+try
+{
+    initCamera(-1);
+}
+catch (const std::invalid_argument& e)
+{
+    std::cout << "Parameter error: "
+              << e.what() << '\n';
+}
+catch (const std::runtime_error& e)
+{
+    std::cout << "Runtime error: "
+              << e.what() << '\n';
+}
+catch (const std::exception& e)
+{
+    std::cout << "Other error: "
+              << e.what() << '\n';
+}
+```
+
+当异常被抛出之后，系统按照 `catch` 的排列顺序寻找匹配的处理程序。
+
+**派生类异常应该放在基类异常之前。**
+
+例如，不应该将：
+
+```
+catch (const std::exception& e)
+```
+
+放在：
+
+```
+catch (const std::invalid_argument& e)
+```
+
+之前。
+
+因为 `std::exception` 已经能够捕获 `std::invalid_argument`，后面更具体的处理就没有机会执行。
+
+还可以使用：
+
+```
+catch (...)
+{
+    std::cout << "Unknown exception\n";
+}
+```
+
+捕获之前没有匹配到的其他 C++ 异常。这种通用处理通常放在最后。
+
+注意，`catch (...)` 并不能保证捕获诸如非法内存访问、段错误等所有程序故障。
+# **异常传播（重点）**
+
+异常处理的一个重要特点是：异常可以沿函数调用关系向上传播。
+
+例如：
+
+```
+#include <iostream>
+#include <stdexcept>
+
+void captureImage()
+{
+    std::cout << "Capture image\n";
+
+    throw std::runtime_error("Camera disconnected");
+}
+
+void inspectProduct()
+{
+    std::cout << "Start inspection\n";
+
+    captureImage();
+
+    std::cout << "Inspection finished\n";
+}
+
+int main()
+{
+    try
+    {
+        inspectProduct();
+    }
+    catch (const std::exception& e)
+    {
+        std::cout << e.what() << '\n';
+    }
+
+    std::cout << "Main continues\n";
+
+    return 0;
+}
+```
+
+预期输出：
+
+```
+Start inspection
+Capture image
+Camera disconnected
+Main continues
+```
+
+这里 `captureImage()` 和 `inspectProduct()` 内部都没有编写 `try-catch`。
+
+但是异常最终被 `main()` 中的 `catch` 捕获。
+![[Pasted image 20261223171643.png]]
+这与 C 语言中逐层返回错误码的方式有所不同。
+
+异常也不能无限制地传播。如果最终没有找到匹配的异常处理程序，程序将调用 `std::terminate()`，通常会终止运行。
+# **栈展开与 RAII（核心知识）**
+
+还记得 Day 5 学习的 RAII 吗？
+
+当对象生命周期结束时，析构函数负责释放对象管理的资源。
+
+当异常在函数调用关系中传播，并退出相应的作用域时，已经完成构造的局部对象会按相应顺序析构。
+
+这个过程称为**栈展开（Stack Unwinding）**。
+
+通过一个实验理解：
+
+```
+#include <iostream>
+#include <stdexcept>
+
+class CameraSession
+{
+public:
+    CameraSession()
+    {
+        std::cout << "Camera opened\n";
+    }
+
+    ~CameraSession()
+    {
+        std::cout << "Camera closed\n";
+    }
+};
+
+void captureImage()
+{
+    CameraSession camera;
+
+    std::cout << "Capturing image\n";
+
+    throw std::runtime_error("Capture failed");
+}
+
+int main()
+{
+    try
+    {
+        captureImage();
+    }
+    catch (const std::exception& e)
+    {
+        std::cout << e.what() << '\n';
+    }
+
+    return 0;
+}
+```
+
+预期输出：
+
+```
+Camera opened
+Capturing image
+Camera closed
+Capture failed
+```
+
+请特别注意第三行：
+
+```
+Camera closed
+```
+
+虽然 `captureImage()` 因异常提前退出，但 `camera` 对象的析构函数仍然被执行。
+## **为什么裸指针容易在异常场景下发生内存泄漏？**
+
+观察下面的代码：
+
+```
+void processImage()
+{
+    int* data = new int[100];
+
+    throw std::runtime_error("Process failed");
+
+    delete[] data;
+}
+```
+
+当异常抛出后，后面的：
+
+```
+delete[] data;
+```
+
+不会执行。
+
+因此，动态分配的内存发生泄漏。
+
+如果使用 Day 5 学过的 `unique_ptr`：
+
+```
+#include <memory>
+#include <stdexcept>
+
+void processImage()
+{
+    auto data = std::make_unique<int[]>(100);
+
+    throw std::runtime_error("Process failed");
+}
+```
+
+当异常传播并退出 `processImage()` 的作用域时，`data` 的析构函数会执行，自动释放管理的内存。
+
+|资源管理方式|异常发生后|
+|---|---|
+|裸指针配合手动 delete|可能跳过释放操作|
+|`std::unique_ptr`|通过析构函数自动释放|
+|`std::vector`|通过析构函数自动释放|
+|正确设计的 RAII 类|通过析构函数自动释放|
+
+**这就是为什么现代 C++ 强调使用 RAII 管理资源，而不是在函数结尾单纯依靠手动释放。**
+# **重新理解 noexcept**
+
+上一阶段的移动构造函数中使用了：
+
+```
+ImageBuffer(ImageBuffer&& other) noexcept
+```
+
+`noexcept` 表示该函数承诺不会让异常传播到函数外部。
+
+例如：
+
+```
+int getValue() noexcept
+{
+    return 100;
+}
+```
+
+但是，如果编写了这样的代码：
+
+```
+void test() noexcept
+{
+    throw std::runtime_error("Error");
+}
+```
+
+当异常试图逃出这个函数时，程序将调用 `std::terminate()`。
+
+因此：
+
+- `noexcept` 并不会自动处理异常。
+    
+- `noexcept` 并不会阻止你编写 `throw`。
+    
+- 不能随意给可能向外抛出异常的函数添加 `noexcept`。
+    
+
+在之前的 `ImageBuffer` 移动构造函数中，由于只进行整数和指针操作，没有动态内存申请，所以可以合理地声明为 `noexcept`。
+# **综合实践：处理质检异常**
+
+现在回到上一阶段使用的质检状态枚举。
+
+我们的需求是：
+
+1. 检测分数在 0～100 之间。
+    
+2. 分数大于等于 80，产品合格。
+    
+3. 分数低于 80，产品不合格。
+    
+4. 输入分数非法时，抛出参数异常。
+    
+5. 相机未准备好时，抛出运行时异常。
+    
+6. 检测异常发生时，将本次检测记录为 ERROR，继续处理下一个产品。
+    
+
+## **首先区分 NG 和 ERROR**
+
+这是实际开发中非常重要的业务概念。
+
+- **NG**：算法正常执行，但产品不合格。
+    
+- **ERROR**：算法或设备执行异常，无法可靠判断产品是否合格。
+    
+
+因此，产品不合格本身并不需要抛出 C++ 异常。
+
+## **编写检测函数**
+
+```
+InspectionStatus inspect(int score, bool cameraReady)
+{
+    if (score < 0 || score > 100)
+    {
+        throw std::invalid_argument(
+            "Invalid inspection score"
+        );
+    }
+
+    if (!cameraReady)
+    {
+        throw std::runtime_error(
+            "Camera not ready"
+        );
+    }
+
+    if (score >= 80)
+    {
+        return InspectionStatus::OK;
+    }
+
+    return InspectionStatus::NG;
+}
+```
+
+可以看到，这个函数同时使用了两种处理方式：
+
+- 使用 `return` 返回正常业务结果。
+    
+- 使用 `throw` 报告异常情况。
+## **完整代码**
+```
+#include <iostream>
+#include <stdexcept>
+
+// 检测状态
+enum class InspectionStatus
+{
+    OK,
+    NG,
+    ERROR,
+    TIMEOUT
+};
+
+// 状态转换为字符串
+const char* statusToString(InspectionStatus status)
+{
+    switch (status)
+    {
+        case InspectionStatus::OK:
+            return "OK";
+
+        case InspectionStatus::NG:
+            return "NG";
+
+        case InspectionStatus::ERROR:
+            return "ERROR";
+
+        case InspectionStatus::TIMEOUT:
+            return "TIMEOUT";
+    }
+
+    return "UNKNOWN";
+}
+
+// 模拟产品检测
+InspectionStatus inspect(int score, bool cameraReady)
+{
+    if (score < 0 || score > 100)
+    {
+        throw std::invalid_argument(
+            "Invalid inspection score"
+        );
+    }
+
+    if (!cameraReady)
+    {
+        throw std::runtime_error(
+            "Camera not ready"
+        );
+    }
+
+    return score >= 80
+        ? InspectionStatus::OK
+        : InspectionStatus::NG;
+}
+
+// 执行检测并处理异常
+void runInspection(
+    int id,
+    int score,
+    bool cameraReady)
+{
+    InspectionStatus status;
+
+    try
+    {
+        status = inspect(score, cameraReady);
+    }
+    catch (const std::invalid_argument& e)
+    {
+        std::cout << "Parameter error: "
+                  << e.what() << '\n';
+
+        status = InspectionStatus::ERROR;
+    }
+    catch (const std::runtime_error& e)
+    {
+        std::cout << "Runtime error: "
+                  << e.what() << '\n';
+
+        status = InspectionStatus::ERROR;
+    }
+
+    std::cout << "Product #" << id
+              << ": "
+              << statusToString(status)
+              << '\n';
+}
+
+int main()
+{
+    // 正常合格
+    runInspection(1, 90, true);
+
+    // 正常不合格
+    runInspection(2, 60, true);
+
+    // 参数非法
+    runInspection(3, -10, true);
+
+    // 相机异常
+    runInspection(4, 85, false);
+
+    // 继续正常检测
+    runInspection(5, 95, true);
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra day07_exception.cpp -o day07_exception
+
+./day07_exception
+```
+
+预期输出：
+
+```
+Product #1: OK
+Product #2: NG
+Parameter error: Invalid inspection score
+Product #3: ERROR
+Runtime error: Camera not ready
+Product #4: ERROR
+Product #5: OK
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
