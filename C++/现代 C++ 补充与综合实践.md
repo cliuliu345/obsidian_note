@@ -3897,8 +3897,50 @@ catch (const std::invalid_argument& e)
 ```
 
 **记住：**`throw` **不一定要直接写在** `try` **代码块中，也可以发生在** `try` **所调用的函数内部。** 只要异常传播到匹配的 `catch`，就可以被捕获。
+## **原理思考题**
 
+观察下面这段代码：
 
+```
+void test()
+{
+    auto ptr = std::make_unique<int>(100);
+
+    std::cout << "A\n";
+
+    throw std::runtime_error("Error");
+
+    std::cout << "B\n";
+}
+
+int main()
+{
+    try
+    {
+        test();
+
+        std::cout << "C\n";
+    }
+    catch (const std::exception& e)
+    {
+        std::cout << "D\n";
+    }
+
+    std::cout << "E\n";
+
+    return 0;
+}
+```
+
+请回答：
+
+1. 程序会按照什么顺序输出字母？
+    
+2. `ptr` 所管理的整数内存会发生泄漏吗？
+    
+3. 如果将 `unique_ptr` 改成裸指针，并且在 `throw` 后面才执行 `delete`，会发生什么？
+    
+4. 在质检项目中，正常检测出 NG，是否必须抛出 C++ 异常？
 
 
 
