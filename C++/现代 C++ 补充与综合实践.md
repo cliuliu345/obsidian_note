@@ -4152,6 +4152,254 @@ getMax<double>(10, 2.5);
 ```
 
 这样两个参数都按照 `double` 类型接收。
+## **多个模板参数**
+
+如果我们本来就希望函数能够接收两种不同的数据类型，可以使用多个模板参数。
+
+```
+template <typename T1, typename T2>
+auto add(T1 a, T2 b)
+{
+    return a + b;
+}
+```
+
+调用：
+
+```
+auto result = add(10, 2.5);
+
+std::cout << result << '\n';
+```
+
+此时：
+
+```
+T1 = int
+T2 = double
+```
+
+根据通常的算术转换规则，计算结果是 `double` 类型的 `12.5`。
+
+这里的 `auto` 返回类型由编译器根据 `return` 表达式推导，C++14 起支持这种写法。
+
+回顾学习过的泛型 Lambda 
+
+```
+auto add = [](auto a, auto b)
+{
+    return a + b;
+};
+```
+
+编译器会为这个 Lambda 提供模板化的调用运算符，因此它也能处理不同类型的调用。
+
+这就是泛型 Lambda 与函数模板之间的联系。
+## **类模板**
+
+## **从普通类过渡到类模板**
+
+回顾 Day 6 的质检管理类：
+
+```
+class InspectionSystem
+{
+private:
+    std::vector<InspectionRecord> records_;
+
+public:
+    void addRecord(const InspectionRecord& record)
+    {
+        records_.push_back(record);
+    }
+
+    std::size_t getTotalCount() const
+    {
+        return records_.size();
+    }
+};
+```
+
+这个类只能管理 `InspectionRecord` 类型的数据。
+
+假设项目中还需要管理相机配置、设备日志和检测分数，如果这些数据都需要添加、查询、统计等通用操作，能不能将通用的数据管理逻辑提取出来？
+
+我们可以使用类模板。
+
+```
+template <typename T>
+class DataStore
+{
+private:
+    std::vector<T> data_;
+
+public:
+    void add(const T& value)
+    {
+        data_.push_back(value);
+    }
+
+    std::size_t size() const
+    {
+        return data_.size();
+    }
+};
+```
+
+观察它和之前的普通类有什么区别：
+
+|普通类|类模板|
+|---|---|
+|`class InspectionSystem`|`template <typename T> class DataStore`|
+|`std::vector<InspectionRecord>`|`std::vector<T>`|
+|`const InspectionRecord&`|`const T&`|
+|只能管理检测记录|可以针对不同类型实例化|
+
+这里并没有引入新的数据管理逻辑，只是将固定的数据类型替换成了模板类型参数 `T`。
+
+## **如何创建类模板对象？**
+
+```
+DataStore<int> intStore;
+
+DataStore<double> doubleStore;
+
+DataStore<InspectionRecord> recordStore;
+```
+![[Pasted image 20261223191113.png]]
+
+调用成员函数时：
+```
+intStore.add(10);
+intStore.add(20);
+
+doubleStore.add(1.5);
+
+recordStore.add(
+    {1, "A", InspectionStatus::OK, 120}
+);
+```
+
+可以将 `DataStore<int>` 理解成这样的具体类：
+```
+class IntDataStore
+{
+private:
+    std::vector<int> data_;
+
+public:
+    void add(const int& value)
+    {
+        data_.push_back(value);
+    }
+
+    std::size_t size() const
+    {
+        return data_.size();
+    }
+};
+```
+
+这只是帮助理解模板实例化的等价模型。
+
+同理，`DataStore<double>` 会使用 `double` 作为对应的类型。
+
+需要特别注意，`DataStore<int>` 和 `DataStore<double>` 是两个不同的类型，并不是一个能够在运行时随意改变数据类型的类。
+## **第一个完整类模板程序**
+```
+#include <iostream>
+#include <vector>
+#include <string>
+#include <cstddef>
+
+template <typename T>
+class DataStore
+{
+private:
+    std::vector<T> data_;
+
+public:
+    // 添加数据
+    void add(const T& value)
+    {
+        data_.push_back(value);
+    }
+
+    // 获取数据数量
+    std::size_t size() const
+    {
+        return data_.size();
+    }
+
+    // 根据下标获取数据副本
+    T get(std::size_t index) const
+    {
+        return data_.at(index);
+    }
+};
+
+int main()
+{
+    // 管理整数
+    DataStore<int> intStore;
+
+    intStore.add(10);
+    intStore.add(20);
+    intStore.add(30);
+
+    std::cout << intStore.size() << '\n';
+
+    std::cout << intStore.get(1) << '\n';
+
+    // 管理字符串
+    DataStore<std::string> stringStore;
+
+    stringStore.add("Camera");
+    stringStore.add("Inspection");
+
+    std::cout << stringStore.size() << '\n';
+
+    std::cout << stringStore.get(0) << '\n';
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra day07_class_template.cpp -o day07_class_template
+
+./day07_class_template
+```
+
+预期输出：
+
+```
+3
+20
+2
+Camera
+```
+
+这里使用：
+
+```
+data_.at(index);
+```
+
+而不是：
+
+```
+data_[index];
+```
+
+就是为了结合上一阶段学习的异常处理。
+
+当下标越界时，`at()` 会抛出 `std::out_of_range`。
+
+另外，当前 `get()` 有意采用按值返回，方便调用者获得独立的数据副本。这可能产生复制成本。如果实际项目需要避免复制，可以进一步设计引用返回接口，同时考虑对象生命周期和容器迭代器失效问题。
+
 
 
 
