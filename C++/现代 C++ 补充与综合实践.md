@@ -4399,18 +4399,368 @@ data_[index];
 当下标越界时，`at()` 会抛出 `std::out_of_range`。
 
 另外，当前 `get()` 有意采用按值返回，方便调用者获得独立的数据副本。这可能产生复制成本。如果实际项目需要避免复制，可以进一步设计引用返回接口，同时考虑对象生命周期和容器迭代器失效问题。
+## **类模板中，成员函数如何在类外定义？**
 
+之前学习 C++ 多文件编程时，我们经常将声明和实现分开。
 
+普通类的成员函数可以这样写：
 
+```
+void InspectionSystem::printAll() const
+{
+    // 函数实现
+}
+```
 
+类模板稍微不同。
 
+先在类内部声明：
 
+```
+template <typename T>
+class DataStore
+{
+private:
+    std::vector<T> data_;
 
+public:
+    void add(const T& value);
+};
+```
 
+然后在类外部定义：
 
+```
+template <typename T>
+void DataStore<T>::add(const T& value)
+{
+    data_.push_back(value);
+}
+```
 
+注意这两个地方：
 
+- 类外定义之前仍然需要 `template <typename T>`。
+    
+- 类名需要写成 `DataStore<T>`，而不是单独的 `DataStore`。
+    
 
+### **为什么模板的实现通常放在头文件中？**
+
+因为编译器在进行模板实例化时，通常需要看到模板的定义。
+
+因此在工程中，模板的声明和实现一般一起放在 `.h` 或 `.hpp` 文件中。
+
+也存在显式实例化等能够分离实现的方案，不过现阶段不需要深入学习。
+## **综合实践：模板、Lambda 和 STL 算法的结合**
+
+这一部分是模板学习的重点。
+
+假设我们的 `DataStore` 不仅要保存数据，还要统计满足指定条件的数据数量。
+## **先回顾普通统计函数**
+
+Day 6 中，我们使用过：
+
+```
+std::size_t countNG() const
+{
+    return std::count_if(
+        records_.begin(),
+        records_.end(),
+        [](const InspectionRecord& r)
+        {
+            return !r.ok;
+        }
+    );
+}
+```
+
+它只能统计 NG 记录。
+
+但我们现在希望 `DataStore` 能够统计各种不同的数据：
+
+- 整数容器中大于 20 的数据。
+    
+- 质检记录中所有 NG 记录。
+    
+- 检测耗时超过 200ms 的记录。
+
+这些需求的遍历和计数逻辑都是相同的，区别仅仅是判断条件。
+
+因此可以编写一个成员函数模板。
+## **在类模板中定义成员函数模板**
+
+给刚才的 `DataStore` 增加：
+
+```
+template <typename Predicate>
+std::size_t countIf(Predicate pred) const
+{
+    return std::count_if(
+        data_.begin(),
+        data_.end(),
+        pred
+    );
+}
+```
+这里出现了两个不同的模板参数。
+
+|模板参数|决定什么|
+|---|---|
+|`T`|容器中存储的数据类型|
+|`Predicate`|传入判断函数的类型|
+
+例如：
+
+```
+DataStore<int> store;
+
+store.add(10);
+store.add(20);
+store.add(30);
+```
+
+统计大于 15 的数据：
+
+```
+auto count = store.countIf([](int n)
+{
+    return n > 15;
+});
+```
+
+编译器会根据传入的 Lambda 推导 `Predicate` 的实际类型。
+
+这里的 `pred` 就是你调用 `countIf()` 时传入的 **Lambda 表达式**。
+
+最终统计结果为 `2`。
+## **完整项目示例**
+
+现在把上一阶段的枚举、上一节的 STL 算法以及今天的模板组合起来。
+
+创建 `day07_datastore.cpp`：
+
+```
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <cstddef>
+
+// ==================== 检测状态 ====================
+
+enum class InspectionStatus
+{
+    OK,
+    NG,
+    ERROR,
+    TIMEOUT
+};
+
+// ==================== 检测记录 ====================
+
+struct InspectionRecord
+{
+    int id;
+    std::string product;
+    InspectionStatus status;
+    int duration;
+};
+
+// ==================== 通用数据管理类 ====================
+
+template <typename T>
+class DataStore
+{
+private:
+    std::vector<T> data_;
+
+public:
+    // 添加数据
+    void add(const T& value)
+    {
+        data_.push_back(value);
+    }
+
+    // 获取数据数量
+    std::size_t size() const
+    {
+        return data_.size();
+    }
+
+    // 根据下标获取数据副本
+    T get(std::size_t index) const
+    {
+        return data_.at(index);
+    }
+
+    // 通用条件统计
+    template <typename Predicate>
+    std::size_t countIf(Predicate pred) const
+    {
+        return std::count_if(
+            data_.begin(),
+            data_.end(),
+            pred
+        );
+    }
+};
+
+// ==================== 主函数 ====================
+
+int main()
+{
+    // 1. 使用模板类管理整数
+    DataStore<int> nums;
+
+    nums.add(10);
+    nums.add(20);
+    nums.add(30);
+
+    auto numberCount = nums.countIf([](int n)
+    {
+        return n > 15;
+    });
+
+    std::cout << "Numbers > 15: "
+              << numberCount << '\n';
+
+    // 2. 使用同一个模板类管理检测记录
+    DataStore<InspectionRecord> records;
+
+    records.add({1, "A", InspectionStatus::OK, 120});
+    records.add({2, "B", InspectionStatus::NG, 250});
+    records.add({3, "A", InspectionStatus::ERROR, 50});
+    records.add({4, "B", InspectionStatus::NG, 310});
+    records.add({5, "C", InspectionStatus::OK, 150});
+
+    // 3. 统计 NG 数量
+    auto ngCount = records.countIf(
+        [](const InspectionRecord& r)
+        {
+            return r.status == InspectionStatus::NG;
+        }
+    );
+
+    // 4. 统计 OK 数量
+    auto okCount = records.countIf(
+        [](const InspectionRecord& r)
+        {
+            return r.status == InspectionStatus::OK;
+        }
+    );
+
+    // 5. 通过值捕获统计慢检测记录
+    int threshold = 200;
+
+    auto slowCount = records.countIf(
+        [threshold](const InspectionRecord& r)
+        {
+            return r.duration > threshold;
+        }
+    );
+
+    std::cout << "Total: "
+              << records.size() << '\n';
+
+    std::cout << "NG count: "
+              << ngCount << '\n';
+
+    std::cout << "OK count: "
+              << okCount << '\n';
+
+    std::cout << "Slow count: "
+              << slowCount << '\n';
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra day07_datastore.cpp -o day07_datastore
+
+./day07_datastore
+```
+
+预期输出：
+
+```
+Numbers > 15: 2
+Total: 5
+NG count: 2
+OK count: 2
+Slow count: 2
+```
+## **联系之前使用过的 STL**
+
+现在可以进一步理解，为什么 C++ 标准库中的容器和算法具有如此好的通用性。
+
+| 之前使用的代码                         | 背后的模板应用              |
+| ------------------------------- | -------------------- |
+| `std::vector<int>`              | 整数类型的容器类模板实例         |
+| `std::vector<InspectionRecord>` | 质检记录类型的容器类模板实例       |
+| `std::unique_ptr<CameraDevice>` | 管理相机对象的智能指针类模板实例     |
+| `std::function<void(int)>`      | 使用指定调用签名的类模板实例       |
+| `std::sort()`                   | 根据迭代器与比较函数类型实例化的函数模板 |
+| `std::count_if()`               | 根据迭代器与谓词类型实例化的函数模板   |
+
+模板的主要价值不是减少几个类型名称，而是**将通用逻辑与具体数据类型分离，实现代码复用，同时保留编译期类型检查。**
+
+实际开发中，也没有必要将所有业务类都改为模板。例如 Day 6 的 `InspectionSystem` 包含质检告警、良品率统计等特定业务逻辑，保留为普通类通常更加合理。
+
+我们这里的 `DataStore` 只是为了学习模板而抽取出的通用数据管理组件。
+
+## **原理思考题（重点）**
+
+观察下面的代码：
+
+```
+template <typename T>
+class Box
+{
+private:
+    T value_;
+
+public:
+    Box(T value)
+        : value_(value)
+    {
+    }
+
+    T getValue() const
+    {
+        return value_;
+    }
+};
+
+int main()
+{
+    Box<int> a(100);
+
+    Box<double> b(3.14);
+
+    std::cout << a.getValue() << '\n';
+
+    std::cout << b.getValue() << '\n';
+}
+```
+
+请回答：
+
+1. 创建 `a` 时，`T` 是什么类型？
+    
+2. 创建 `b` 时，`T` 是什么类型？
+    
+3. `a.getValue()` 和 `b.getValue()` 的返回值类型分别是什么？
+    
+4. 模板的实例化主要发生在编译期间，还是程序运行期间？
+    
+5. 使用模板相比为每种类型单独编写一个类，有什么好处？
+
+1.int     2.double    3.int double    4.编译期间 
+5.提高代码的复用率，将通用逻辑与具体数据类型分离，同时保留编译期类型检查。
 
 
 
