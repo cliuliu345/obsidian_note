@@ -4762,11 +4762,681 @@ int main()
 1.int     2.double    3.int double    4.编译期间 
 5.提高代码的复用率，将通用逻辑与具体数据类型分离，同时保留编译期类型检查。
 
+## **第八阶段：Rule of Three、Five、Zero**
+## **回顾 ImageBuffer 类**
 
+在第三阶段和第四阶段，我们编写了一个手动管理图像内存的类。
 
+它包含以下成员函数：
 
+```
+class ImageBuffer
+{
+private:
+    std::size_t size_;
+    unsigned char* data_;
 
+public:
+    // 普通构造函数
+    ImageBuffer(std::size_t size);
 
+    // 析构函数
+    ~ImageBuffer();
+
+    // 拷贝构造
+    ImageBuffer(const ImageBuffer& other);
+
+    // 拷贝赋值
+    ImageBuffer& operator=(const ImageBuffer& other);
+
+    // 移动构造
+    ImageBuffer(ImageBuffer&& other) noexcept;
+
+    // 移动赋值
+    ImageBuffer& operator=(ImageBuffer&& other) noexcept;
+};
+```
+
+我们为了安全地管理一块动态内存，编写了这么多特殊成员函数。
+
+有没有更加简洁的实现方式？
+
+在回答这个问题之前，先理解三个设计法则。
+
+## **Rule of Three（三法则）**
+## **什么是三法则？**
+
+在 C++11 之前，还没有移动构造和移动赋值。
+
+对于需要自行管理资源的类，如果必须自定义下面三个函数中的一个，通常也需要考虑另外两个。
+
+这三个函数分别负责：
+
+|函数|资源管理职责|
+|---|---|
+|析构函数|释放自身拥有的资源|
+|拷贝构造函数|创建新对象时正确处理资源拷贝|
+|拷贝赋值运算符|更新已有对象时正确处理新旧资源|
+## **为什么需要遵循三法则？**
+
+看下面这段代码：
+
+```
+class ImageBuffer
+{
+private:
+    int* data_;
+
+public:
+    ImageBuffer()
+        : data_(new int[100])
+    {
+    }
+
+    ~ImageBuffer()
+    {
+        delete[] data_;
+    }
+};
+```
+
+虽然我们已经编写了析构函数，但还没有处理拷贝操作。
+
+如果执行：
+
+```
+ImageBuffer a;
+
+ImageBuffer b = a;
+```
+
+就会出现之前学习过的浅拷贝问题。
+
+如果执行：
+
+```
+ImageBuffer a;
+ImageBuffer b;
+
+b = a;
+```
+
+问题会更加严重：
+
+- `b` 原来拥有的内存地址丢失，造成内存泄漏。
+    
+- `a` 和 `b` 指向同一块内存。
+    
+- 两个对象析构时可能重复释放同一块内存。
+![[Pasted image 20261223205959.png]]
+因此，三法则提醒我们：不能只考虑资源的释放，还需要考虑资源如何被拷贝。
+
+注意，三法则不是要求所有类都必须手动实现这三个函数。如果某个类不允许被拷贝，也可以明确禁止拷贝操作。
+## **从三法则到五法则**
+
+C++11 引入移动语义之后，在原来的三法则基础上增加了：
+
+```
+// 移动构造函数
+ImageBuffer(ImageBuffer&& other) noexcept;
+
+// 移动赋值运算符
+ImageBuffer& operator=(ImageBuffer&& other) noexcept;
+```
+
+于是形成了五法则。
+![[Pasted image 20261223210030.png]]
+第四阶段我们编写的 `ImageBuffer` 就是一个实现了五法则的教学示例。
+
+## **8.5 为什么自己编写析构函数后，还需要考虑移动操作？**
+
+这是一个比较常见的面试知识点。
+
+如果一个类用户声明了析构函数，编译器就不会再为它隐式声明移动构造函数和移动赋值运算符。
+
+例如：
+
+```
+class ImageBuffer
+{
+public:
+    ~ImageBuffer()
+    {
+    }
+};
+```
+
+即使这个析构函数什么也没做，也会影响编译器隐式生成移动操作。
+
+如果该类仍然具有可用的拷贝构造函数，那么：
+
+```
+ImageBuffer a;
+
+ImageBuffer b = std::move(a);
+```
+
+就可能匹配拷贝构造函数，而不是移动构造函数。
+
+这也是为什么之前反复强调：
+
+**使用 std::move 不代表一定发生资源移动。**
+
+现阶段不需要背诵编译器生成特殊成员函数的所有规则，重点理解自定义特殊成员函数可能影响其他特殊成员函数的自动生成。
+# **= default 与 = delete**
+
+这两个语法在现代 C++ 工程中非常常见。
+## `= default`**：使用编译器提供的默认实现**
+
+假设有一个简单的相机配置类：
+
+```
+class CameraConfig
+{
+private:
+    int exposure_ = 100;
+
+    int gain_ = 20;
+
+public:
+    CameraConfig() = default;
+
+    ~CameraConfig() = default;
+
+    CameraConfig(const CameraConfig&) = default;
+
+    CameraConfig& operator=(const CameraConfig&) = default;
+
+    CameraConfig(CameraConfig&&) = default;
+
+    CameraConfig& operator=(CameraConfig&&) = default;
+};
+```
+
+这里的：
+
+```
+CameraConfig(const CameraConfig&) = default;
+```
+
+表示明确要求使用编译器提供的默认拷贝构造实现。
+
+而不是自己编写：
+
+```
+CameraConfig(const CameraConfig& other)
+    : exposure_(other.exposure_),
+      gain_(other.gain_)
+{
+}
+```
+
+不过需要注意，`= default` 并不会自动实现资源深拷贝。
+
+如果类中拥有裸指针，默认拷贝仍然只是复制指针地址。
+## `= delete`**：禁止某个函数被使用**
+
+假设我们编写一个相机设备管理类。
+
+每个对象独立管理一个相机设备，不希望随意复制对象，否则可能导致同一个设备资源被重复关闭。
+
+可以这样设计：
+
+```
+class CameraDevice
+{
+public:
+    CameraDevice() = default;
+
+    CameraDevice(const CameraDevice&) = delete;
+
+    CameraDevice& operator=(const CameraDevice&) = delete;
+};
+```
+
+现在：
+
+```
+CameraDevice camera1;
+```
+
+正确。
+
+但是：
+
+```
+CameraDevice camera2 = camera1;
+```
+
+编译错误，因为拷贝构造函数被禁止了。
+
+```
+CameraDevice camera3;
+
+camera3 = camera1;
+```
+
+同样编译错误，因为拷贝赋值运算符被禁止了。
+
+这是一种比依赖开发者自觉避免复制更加可靠的设计方式。
+## **联系之前学习的 unique_ptr**
+
+Day 5 中我们学习过：
+
+```
+auto p1 = std::make_unique<int>(100);
+
+auto p2 = p1;  // 编译错误
+```
+
+为什么无法复制？
+
+因为 `std::unique_ptr` 不允许拷贝，它体现的就是独占所有权。
+
+可以将其接口简化理解为：
+
+```
+UniquePtr(const UniquePtr&) = delete;
+
+UniquePtr& operator=(const UniquePtr&) = delete;
+```
+
+但它允许移动：
+
+```
+auto p2 = std::move(p1);
+```
+
+这就是通过类的接口设计，让编译器强制执行资源所有权规则。
+
+| 写法          | 作用             |
+| ----------- | -------------- |
+| `= default` | 请求使用编译器提供的默认实现 |
+| `= delete`  | 禁止调用该函数        |
+| 自己编写函数体     | 自定义函数行为        |
+## **Rule of Zero（零法则，重点）**
+## **为什么现代 C++ 推荐零法则？**
+
+回顾我们的 `ImageBuffer` 类。
+
+为了管理动态内存：
+
+```
+unsigned char* data_;
+```
+
+我们编写了五个特殊成员函数。
+
+但是，我们之前已经学习过 `std::vector`。
+
+它本身就能够：
+
+- 自动分配内存。
+    
+- 自动释放内存。
+    
+- 支持拷贝操作。
+    
+- 支持移动操作。
+    
+- 管理元素数量。
+    
+- 提供越界检查接口。
+    
+
+既然如此，为什么还要重新手动实现这些功能呢？
+
+我们可以利用 `vector` 管理图像内存。
+
+原来的私有成员：
+
+```
+std::size_t size_;
+
+unsigned char* data_;
+```
+
+替换为：
+
+```
+std::vector<unsigned char> data_;
+```
+
+这样就不需要单独保存 `size_`，也不需要手动管理内存。
+![[Pasted image 20261223210134.png]]
+这就是零法则：
+
+**尽可能使用已经能够正确管理资源的类型作为成员变量，让业务类不需要自定义析构、拷贝和移动操作。**
+# **综合实践：使用零法则重构 ImageBuffer**
+
+这次仍然按照之前分步骤修改的方式进行。
+### **第一步：修改成员变量**
+```
+class ImageBuffer
+{
+private:
+    std::vector<unsigned char> data_;
+};
+```
+
+现在 `data_` 不再是裸指针，而是一个能够自动管理动态内存的容器对象。
+### **第二步：修改构造函数**
+
+原本需要手动申请内存：
+
+```
+ImageBuffer(std::size_t size)
+    : size_(size),
+      data_(new unsigned char[size]{})
+{
+}
+```
+
+现在只需要：
+
+```
+explicit ImageBuffer(std::size_t size)
+    : data_(size)
+{
+}
+```
+
+`vector` 会创建指定数量的元素，在当前示例中这些像素初始值为零。
+
+这里的 `explicit` 用于避免整数被隐式转换为 `ImageBuffer` 对象。
+### **第三步：修改像素访问函数**
+
+```
+void setPixel(std::size_t index, unsigned char value)
+{
+    data_.at(index) = value;
+}
+```
+
+在第六阶段学习异常处理时，我们曾经手动检查下标是否合法。
+
+现在直接使用 `at()` 即可。当下标越界时，它会抛出 `std::out_of_range`。
+### **第四步：获取大小和地址**
+
+```
+std::size_t getSize() const
+{
+    return data_.size();
+}
+```
+
+```
+const unsigned char* getData() const
+{
+    return data_.data();
+}
+```
+
+不需要自己维护额外的大小变量。
+### **第五步：删除手动实现的资源管理函数**
+
+以下五个函数都不需要自己编写了：
+
+- 析构函数
+    
+- 拷贝构造函数
+    
+- 拷贝赋值运算符
+    
+- 移动构造函数
+    
+- 移动赋值运算符
+    
+
+编译器生成的对应操作会调用 `vector` 自身正确实现的资源管理操作。
+## **完整代码**
+
+```
+#include <iostream>
+#include <vector>
+#include <cstddef>
+#include <utility>
+#include <stdexcept>
+
+class ImageBuffer
+{
+private:
+    std::vector<unsigned char> data_;
+
+public:
+    // 普通构造函数
+    explicit ImageBuffer(std::size_t size)
+        : data_(size)
+    {
+    }
+
+    // 修改像素
+    void setPixel(std::size_t index, unsigned char value)
+    {
+        data_.at(index) = value;
+    }
+
+    // 获取像素
+    unsigned char getPixel(std::size_t index) const
+    {
+        return data_.at(index);
+    }
+
+    // 获取缓冲区大小
+    std::size_t getSize() const
+    {
+        return data_.size();
+    }
+
+    // 获取数据地址
+    const unsigned char* getData() const
+    {
+        return data_.data();
+    }
+
+    // 输出像素数据
+    void print() const
+    {
+        for (auto pixel : data_)
+        {
+            std::cout << static_cast<int>(pixel)
+                      << ' ';
+        }
+
+        std::cout << '\n';
+    }
+};
+
+int main()
+{
+    // 1. 创建图像
+    ImageBuffer a(4);
+
+    a.setPixel(0, 10);
+    a.setPixel(1, 20);
+    a.setPixel(2, 30);
+    a.setPixel(3, 40);
+
+    // 2. 验证深拷贝
+    ImageBuffer b = a;
+
+    b.setPixel(0, 100);
+
+    std::cout << "a: ";
+    a.print();
+
+    std::cout << "b: ";
+    b.print();
+
+    // 3. 验证移动构造
+    const auto* oldData = a.getData();
+
+    ImageBuffer c = std::move(a);
+
+    std::cout << "c: ";
+    c.print();
+
+    std::cout << std::boolalpha;
+
+    std::cout << "Same buffer: "
+              << (oldData == c.getData())
+              << '\n';
+
+    // 4. 验证拷贝赋值
+    ImageBuffer d(2);
+
+    d = b;
+
+    std::cout << "d: ";
+    d.print();
+
+    // 5. 验证异常处理
+    try
+    {
+        d.setPixel(100, 255);
+    }
+    catch (const std::out_of_range&)
+    {
+        std::cout << "Pixel index out of range\n";
+    }
+
+    return 0;
+}
+```
+
+编译运行：
+
+```
+g++ -std=c++17 -Wall -Wextra -g day07_rule_zero.cpp -o day07_rule_zero
+
+./day07_rule_zero
+```
+
+预期输出：
+
+```
+a: 10 20 30 40
+b: 100 20 30 40
+c: 10 20 30 40
+Same buffer: true
+d: 100 20 30 40
+Pixel index out of range
+```
+## **为什么这个版本不需要手动释放资源？**
+
+当 `ImageBuffer` 对象被销毁时，编译器生成的析构函数会调用成员变量 `data_` 的析构函数。
+
+`vector` 的析构函数负责释放其管理的动态内存。
+![[Pasted image 20261223210357.png]]
+这其实就是 RAII 思想。
+
+通过零法则，可以看到 C++ 标准库如何帮助我们减少手动资源管理代码，以及由此产生的 Bug。
+# **使用 unique_ptr 实现零法则**
+
+除了 `vector`，智能指针也可以帮助类自动管理资源。
+
+例如：
+
+```
+#include <memory>
+
+class CameraDevice
+{
+private:
+    std::unique_ptr<int> resource_;
+
+public:
+    CameraDevice()
+        : resource_(std::make_unique<int>(100))
+    {
+    }
+};
+```
+
+这个类同样没有手动编写析构函数、拷贝构造和移动构造。
+
+但是与前面的 `vector` 版本存在一个重要区别。
+
+```
+CameraDevice a;
+
+CameraDevice b = a;  // 编译错误
+```
+
+因为成员变量 `unique_ptr` 不支持拷贝，所以该类的隐式拷贝构造函数也会被定义为删除的。
+
+下面的操作则是允许的：
+
+```
+CameraDevice b = std::move(a);
+```
+
+因为 `unique_ptr` 支持移动，编译器生成的移动操作可以转移其所有权。
+
+|成员变量类型|默认拷贝效果|默认移动效果|自动释放资源|
+|---|---|---|---|
+|裸指针|复制地址|复制地址|否|
+|`std::vector`|复制元素|转移容器资源|是|
+|`std::unique_ptr`|禁止拷贝|转移独占所有权|是|
+|`std::shared_ptr`|共享所有权|转移智能指针的所有权份额|是|
+
+所以在设计一个类之前，我们应该首先考虑它的资源所有权关系，再选择合适的成员类型。
+# **三个法则总结**
+
+|对比项|Rule of Three|Rule of Five|Rule of Zero|
+|---|---|---|---|
+|中文名称|三法则|五法则|零法则|
+|主要关注|析构与拷贝|析构、拷贝与移动|避免手动管理资源|
+|典型使用场景|传统 C++ 资源管理类|现代 C++ 自定义资源管理类|现代 C++ 业务类|
+|核心思想|正确处理资源复制和释放|兼顾资源复制和转移|利用标准库或 RAII 组件管理资源|
+
+**实际开发中，优先考虑零法则；确实需要自行封装底层资源时，再考虑五法则。**
+
+## **原理思考题（重点）**
+
+假设存在下面这个类：
+
+```
+class ImageBuffer
+{
+private:
+    std::vector<unsigned char> data_;
+
+public:
+    ImageBuffer(std::size_t size)
+        : data_(size)
+    {
+    }
+};
+```
+
+然后执行：
+
+```
+ImageBuffer a(100);
+
+ImageBuffer b = a;
+
+ImageBuffer c = std::move(a);
+```
+
+请回答：
+
+1. 虽然没有手动编写析构函数，为什么内存仍然能够自动释放？
+    
+2. `b` 和 `a` 在拷贝完成时，是否拥有各自独立的图像缓冲区？
+    
+3. `c` 的创建调用了哪种构造函数？
+    
+4. 如果将 `vector` 成员替换为 `std::unique_ptr<unsigned char[]>`，并相应修改构造函数，那么 `ImageBuffer b = a;` 还能编译吗？为什么？
+    
+5. Rule of Zero 相比之前手动实现 Rule of Five 的方式，有什么优势？
+
+1.编译器隐式生成的析构函数会调用 `vector` 成员的析构函数，从而自动释放内存
+2.是
+3.移动构造
+4.由于 `unique_ptr` 禁止拷贝，包含它的 `ImageBuffer` 类的默认拷贝操作也会被定义为删除的。
+5.不用自己管理资源的释放，减少了bug
 
 
 
