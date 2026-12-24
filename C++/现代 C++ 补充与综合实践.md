@@ -5833,7 +5833,6 @@ public:
     void addRecord(const InspectionRecord& record)
     {
         records_.push_back(record);
-
         if (callback_)
         {
             callback_(record);
