@@ -99,11 +99,11 @@ v.emplace_back(1, 2);
 ![[Pasted image 20261225163201.png]]
 ## **4. 应该怎么选择？**
 
-|场景|推荐写法|
-|---|---|
-|已有对象 `obj`|`v.push_back(obj)`|
-|移动已有对象|`v.push_back(std::move(obj))`|
-|根据参数创建对象|`v.emplace_back(a, b)`|
-|插入基本类型|两者均可|
+| 场景         | 推荐写法                          |
+| ---------- | ----------------------------- |
+| 已有对象 `obj` | `v.push_back(obj)`            |
+| 移动已有对象     | `v.push_back(std::move(obj))` |
+| 根据参数创建对象   | `v.emplace_back(a, b)`        |
+| 插入基本类型     | 两者均可                          |
 
 
