@@ -313,7 +313,7 @@ system.setCallback(
     }
 );
 ```
-# **二、第一步完整教学代码**
+## **二、第一步完整教学代码**
 
 为了让你先理解状态升级过程，这个版本暂时省略 Day 6 的筛选和排序函数。你可以在自己的原有程序上修改，继续保留已经实现的功能。
 
@@ -564,7 +564,7 @@ Timeout count: 1
 Pass rate: 28.5714%
 Alarm count: 1
 ```
-# **三、联系刚刚学习的 Rule of Zero**
+## **三、联系刚刚学习的 Rule of Zero**
 
 观察当前的 `InspectionSystem` 类。
 
@@ -588,3 +588,964 @@ private:
 在当前这个简单设计中，我们不需要为了资源释放而手动实现特殊成员函数。这就是零法则在业务类中的实际应用。
 
 不过，资源能够自动管理，并不代表这个类就一定适合随意复制。例如，复制系统对象时也会复制其中的回调，而回调可能仍然引用外部的计数变量。是否允许复制整个系统，还需要根据后续业务设计决定。
+## **实践第二步：检测引擎与异常处理**
+
+这一阶段除了复习异常处理，更重要的是学习一种工程设计能力：**如何划分不同模块的职责。**
+
+# **一、为什么需要检测引擎？**
+
+回顾上一阶段的代码：
+
+```
+system.addRecord({1, "A", Status::OK, 120});
+
+system.addRecord({2, "A", Status::NG, 180});
+```
+
+这里存在一个问题：检测结果是我们在 `main()` 中直接指定的，并没有真正执行检测过程。
+
+在实际视觉质检系统中，应该先获取待检测数据，再经过检测算法计算，最终得到 OK、NG 或其他状态。
+所以，我们将原来的业务拆分为两个类。
+
+|模块|主要职责|
+|---|---|
+|`InspectionEngine`|执行检测并产生检测状态|
+|`InspectionSystem`|保存检测结果、查询统计、通知外部|
+|`main()`|组织和调用各个模块|
+
+这就是模块化设计的基本思想。
+
+# **二、第一步：定义待检测任务**
+
+## **2.1 区分检测输入和检测输出**
+
+之前的 `InspectionRecord` 表示的是已经完成检测的结果。
+
+但是在执行检测之前，我们还不知道产品是否合格。
+
+因此，需要另外定义一个结构体，表示待检测任务。
+
+在原有代码中增加：
+
+```
+struct InspectionTask
+{
+    int id;
+    std::string product;
+    int score;
+    int duration;
+    bool cameraReady;
+};
+```
+
+每个成员的作用：
+
+|成员|含义|
+|---|---|
+|`id`|检测任务编号|
+|`product`|产品型号|
+|`score`|模拟算法检测分数|
+|`duration`|模拟检测耗时|
+|`cameraReady`|相机是否准备就绪|
+
+注意，当前我们还没有学习 OpenCV 和相机驱动，所以使用模拟分数代替真实图像算法。![[Pasted image 20261225155900.png]]
+**2.2 两种结构体的区别**
+![[Pasted image 20261225160010.png]]
+`InspectionTask` 是检测所需要的输入数据。
+
+`InspectionRecord` 是执行检测之后产生的结果数据。
+
+检测引擎的职责，就是根据输入数据计算检测状态。
+# **三、第二步：编写 InspectionEngine 类**
+
+## **3.1 确定检测规则**
+
+我们暂时约定以下模拟检测规则。
+
+|条件|处理方式|
+|---|---|
+|分数不在 0～100 之间|抛出 `invalid_argument`|
+|检测耗时为负数|抛出 `invalid_argument`|
+|相机未准备就绪|抛出 `runtime_error`|
+|检测耗时超过 400ms|返回 `TIMEOUT`|
+|检测分数大于等于 80|返回 `OK`|
+|检测分数低于 80|返回 `NG`|
+
+首先增加头文件：
+
+```
+#include <stdexcept>
+```
+
+然后编写检测引擎类：
+
+```
+class InspectionEngine
+{
+public:
+    Status inspect(const InspectionTask& task) const
+    {
+        // 检查分数是否合法
+        if (task.score < 0 || task.score > 100)
+        {
+            throw std::invalid_argument("Invalid score");
+        }
+
+        // 检查耗时是否合法
+        if (task.duration < 0)
+        {
+            throw std::invalid_argument("Invalid duration");
+        }
+
+        // 检查相机状态
+        if (!task.cameraReady)
+        {
+            throw std::runtime_error("Camera not ready");
+        }
+
+        // 判断是否超时
+        if (task.duration > 400)
+        {
+            return Status::TIMEOUT;
+        }
+
+        // 判断产品是否合格
+        if (task.score >= 80)
+        {
+            return Status::OK;
+        }
+
+        return Status::NG;
+    }
+};
+```
+
+## **3.2 重点分析函数声明**
+
+```
+Status inspect(const InspectionTask& task) const
+```
+
+这一行其实包含了之前学习的多个知识点。
+
+|组成部分|作用|
+|---|---|
+|`Status`|返回检测状态枚举|
+|`inspect`|成员函数名称|
+|`const InspectionTask&`|避免复制任务，并限制修改任务数据|
+|最后的 `const`|限制成员函数修改当前对象的普通成员变量|
+
+因为目前检测引擎只负责读取任务并进行判断，所以使用常量成员函数是合理的。
+**3.3 检测引擎的执行流程**
+![[Pasted image 20261225160109.png]]
+注意：`NG` 和 `TIMEOUT` 在当前设计中通过返回值报告，而非法参数和相机异常通过 `throw` 报告。
+
+这是本次教学程序选择的错误处理策略，并不是所有项目都必须采用这种方式。
+# **四、第三步：单独理解检测引擎的使用**
+
+先不考虑 `InspectionSystem` 类。
+
+如果我们创建一个检测引擎：
+
+```
+InspectionEngine engine;
+```
+
+再创建一个检测任务：
+
+```
+InspectionTask task = {1, "A", 90, 120, true};
+```
+
+执行检测：
+
+```
+Status status = engine.inspect(task);
+```
+
+最后输出：
+
+```
+std::cout << statusToString(status) << '\n';
+```
+
+预期输出：
+
+```
+OK
+```
+# **五、第四步：连接两个模块**
+
+## **5.1 最简单的连接方式**
+
+假设已经创建了两个对象：
+
+```
+InspectionEngine engine;
+
+InspectionSystem system;
+```
+
+再创建检测任务：
+
+```
+InspectionTask task = {1, "A", 90, 120, true};
+```
+
+首先由检测引擎产生状态：
+
+```
+Status status = engine.inspect(task);
+```
+
+然后根据任务数据和检测状态创建一条记录：
+
+```
+InspectionRecord record =
+{
+    task.id,
+    task.product,
+    status,
+    task.duration
+};
+```
+
+最后保存检测记录：
+
+```
+system.addRecord(record);
+```
+
+这样就完成了一次模拟检测的完整过程。
+
+但如果 `engine.inspect(task)` 抛出异常，后面的保存操作就不会正常执行。
+
+因此还需要进行异常处理。
+## **5.2 封装 runInspection() 函数**
+
+我们先不把这部分逻辑加入任何一个类，而是编写一个普通函数，负责协调两个模块。
+
+在 `InspectionSystem` 和 `InspectionEngine` 的类定义之后增加：
+
+```
+void runInspection(
+    const InspectionTask& task,
+    const InspectionEngine& engine,
+    InspectionSystem& system)
+{
+    Status status = Status::ERROR;
+
+    try
+    {
+        // 执行检测
+        status = engine.inspect(task);
+    }
+    catch (const std::invalid_argument& e)
+    {
+        std::cout << "Parameter error: "
+                  << e.what() << '\n';
+
+        status = Status::ERROR;
+    }
+    catch (const std::runtime_error& e)
+    {
+        std::cout << "Runtime error: "
+                  << e.what() << '\n';
+
+        status = Status::ERROR;
+    }
+
+    // 创建检测结果
+    InspectionRecord record =
+    {
+        task.id,
+        task.product,
+        status,
+        task.duration
+    };
+
+    // 保存检测记录
+    system.addRecord(record);
+}
+```
+
+这就是本阶段最重要的新增函数。
+## **5.3 为什么三个参数都使用引用？**
+
+```
+const InspectionTask& task
+```
+
+我们需要读取任务数据，但不需要修改它。
+
+```
+const InspectionEngine& engine
+```
+
+我们只需要调用检测引擎的常量成员函数，不需要复制或修改引擎对象。
+
+```
+InspectionSystem& system
+```
+
+必须使用非 const 引用，因为 `addRecord()` 会修改系统内部的 `records_` 容器。
+
+这样就把 Day 7 第一阶段学习的 `const` 知识应用到项目中了。
+
+## **5.4 为什么 addRecord() 放在 try-catch 外面？**
+
+无论检测正常完成，还是发生了我们预期能够处理的检测异常，我们都希望保存对应记录。
+
+如果写成：
+
+```
+try
+{
+    status = engine.inspect(task);
+
+    system.addRecord(record);
+}
+catch (...)
+{
+    // 处理异常
+}
+```
+
+当 `inspect()` 抛出异常时，保存记录的语句就会被跳过。
+
+而我们目前的设计是先处理检测状态，再统一保存记录。
+![[Pasted image 20261225160445.png]]
+另外，将 `addRecord()` 放在检测异常的捕获范围之外，也能避免把记录保存或回调自身发生的异常误判为检测执行失败。
+# **六、第五步：修改上一阶段的 main()**
+
+之前已经完成的代码都继续保留，包括：
+
+- `InspectionStatus` 枚举。
+    
+- `InspectionRecord` 结构体。
+    
+- `InspectionSystem` 类。
+    
+- 统计查询功能。
+    
+- 连续 NG 告警回调。
+    
+- 良品率计算。
+    
+
+现在只需要在 `main()` 中创建检测引擎对象：
+
+```
+InspectionEngine engine;
+```
+
+将原来的九次 `system.addRecord()` 调用替换为：
+
+```
+runInspection({1, "A", 90, 120, true}, engine, system);
+
+runInspection({2, "A", 60, 180, true}, engine, system);
+
+runInspection({3, "A", 70, 250, true}, engine, system);
+
+runInspection({4, "A", 85, 50, false}, engine, system);
+
+runInspection({5, "A", 65, 220, true}, engine, system);
+
+runInspection({6, "A", 50, 260, true}, engine, system);
+
+runInspection({7, "A", 75, 310, true}, engine, system);
+
+runInspection({8, "A", 90, 500, true}, engine, system);
+
+runInspection({9, "A", 95, 150, true}, engine, system);
+```
+其他统计和输出代码不需要修改。
+## **6.1 预期运行结果**
+
+|ID|分数|耗时|相机就绪|检测结果|
+|---|---|---|---|---|
+|1|90|120ms|是|OK|
+|2|60|180ms|是|NG|
+|3|70|250ms|是|NG|
+|4|85|50ms|否|ERROR|
+|5|65|220ms|是|NG|
+|6|50|260ms|是|NG|
+|7|75|310ms|是|NG|
+|8|90|500ms|是|TIMEOUT|
+|9|95|150ms|是|OK|
+
+预期终端输出：
+
+```
+1 A OK 120ms
+2 A NG 180ms
+3 A NG 250ms
+Runtime error: Camera not ready
+4 A ERROR 50ms
+Inspection error
+5 A NG 220ms
+6 A NG 260ms
+7 A NG 310ms
+ALARM
+8 A TIMEOUT 500ms
+Inspection timeout
+9 A OK 150ms
+
+=== Statistics ===
+Total: 9
+OK count: 2
+NG count: 5
+Error count: 1
+Timeout count: 1
+Pass rate: 28.5714%
+Alarm count: 1
+```
+
+你会发现，这次得到的统计结果与上一阶段完全相同。
+
+但是程序的设计发生了明显变化：以前是手动指定检测结果，现在是由检测引擎计算产生的。
+# **八、联系实际项目的模块化设计**
+
+现在我们已经有三个相互配合的部分。
+
+|模块|知道哪些信息|不需要关心哪些信息|
+|---|---|---|
+|检测引擎|检测参数、检测规则|历史记录如何保存|
+|记录管理类|检测记录、统计规则|检测算法如何实现|
+|回调函数|当前检测结果、告警状态|检测结果如何产生|
+
+假设未来我们将简单的分数判断替换成 OpenCV 图像检测算法，只要对外接口保持兼容，记录管理模块就不需要跟着修改。
+
+这也是我们拆分 `InspectionEngine` 和 `InspectionSystem` 的主要目的。
+
+**一个类负责相对明确的业务职责，避免将所有功能都集中在一个类中。**
+
+## **综合实践第三步：使用移动语义优化数据传递**
+# **一、分析当前程序的数据传递过程**
+
+## **1.1 回顾上一阶段的代码**
+
+在 `runInspection()` 函数末尾，我们编写了：
+
+```
+InspectionRecord record =
+{
+    task.id,
+    task.product,
+    status,
+    task.duration
+};
+
+system.addRecord(record);
+```
+
+然后进入 `InspectionSystem` 的成员函数：
+
+```
+void addRecord(const InspectionRecord& record)
+{
+    records_.push_back(record);
+
+    if (callback_)
+    {
+        callback_(record);
+    }
+}
+```
+我们先分析整个过程中，数据究竟是如何传递的。
+![[Pasted image 20261225160923.png]]
+注意，调用 `addRecord()` 时使用了常量引用，所以在参数传递过程中并没有复制整个结构体。
+
+真正发生记录拷贝的是：
+
+```
+records_.push_back(record);
+```
+## **1.2 为什么会发生拷贝？**
+
+先看看 `InspectionRecord` 的成员：
+
+```
+struct InspectionRecord
+{
+    int id;
+    std::string product;
+    Status status;
+    int duration;
+};
+```
+
+它的默认拷贝操作会逐个拷贝成员。
+
+|成员|拷贝行为|
+|---|---|
+|`id`|复制整数|
+|`product`|拷贝字符串对象|
+|`status`|复制枚举值|
+|`duration`|复制整数|
+
+对于整数和枚举，复制成本很低。
+
+但对于 `std::string`，如果数据量较大，复制可能涉及内存分配和字符复制。
+
+未来实际项目中的检测记录还可能包含更多数据，例如：
+
+- 图像文件路径。
+    
+- 各检测项的得分。
+    
+- 缺陷描述。
+    
+- 检测区域信息。
+    
+- 图像缓冲区。
+    
+
+此时就需要考虑如何避免不必要的数据复制。
+在 `runInspection()` 函数末尾，我们编写了：
+
+```
+InspectionRecord record =
+{
+    task.id,
+    task.product,
+    status,
+    task.duration
+};
+
+system.addRecord(record);
+```
+
+然后进入 `InspectionSystem` 的成员函数：
+
+```
+void addRecord(const InspectionRecord& record)
+{
+    records_.push_back(record);
+
+    if (callback_)
+    {
+        callback_(record);
+    }
+}
+```
+
+我们先分析整个过程中，数据究竟是如何传递的。
+
+**runInspection()**
+
+创建局部变量 `record`
+
+常量引用传递，不复制对象
+
+**addRecord(const InspectionRecord& record)**
+
+push_back(record)：拷贝构造
+
+**records****_** **容器**
+
+保存一份独立的检测记录
+
+runInspection() 执行结束
+
+原来的局部 record 被销毁
+
+注意，调用 `addRecord()` 时使用了常量引用，所以在参数传递过程中并没有复制整个结构体。
+
+真正发生记录拷贝的是：
+
+```
+records_.push_back(record);
+```
+
+## **1.2 为什么会发生拷贝？**
+
+先看看 `InspectionRecord` 的成员：
+
+```
+struct InspectionRecord
+{
+    int id;
+    std::string product;
+    Status status;
+    int duration;
+};
+```
+
+它的默认拷贝操作会逐个拷贝成员。
+
+|成员|拷贝行为|
+|---|---|
+|`id`|复制整数|
+|`product`|拷贝字符串对象|
+|`status`|复制枚举值|
+|`duration`|复制整数|
+
+对于整数和枚举，复制成本很低。
+
+但对于 `std::string`，如果数据量较大，复制可能涉及内存分配和字符复制。
+
+未来实际项目中的检测记录还可能包含更多数据，例如：
+
+- 图像文件路径。
+    
+- 各检测项的得分。
+    
+- 缺陷描述。
+    
+- 检测区域信息。
+    
+- 图像缓冲区。
+    
+
+此时就需要考虑如何避免不必要的数据复制。
+
+# **二、复习 vector 的 push_back()**
+
+## **2.1 push_back 实际上有两个重载**
+
+对于 C++11 及之后的 `std::vector`，其 `push_back()` 接口可以简化理解为：
+
+```
+void push_back(const T& value);
+```
+
+```
+void push_back(T&& value);
+```
+
+第一种接收常量左值引用，通常用于拷贝元素。
+
+第二种接收右值引用，通常用于移动元素。
+
+假设有：
+
+```
+std::vector<std::string> names;
+
+std::string name = "Camera";
+```
+
+执行：
+
+```
+names.push_back(name);
+```
+
+选择拷贝版本。
+
+执行：
+
+```
+names.push_back(std::move(name));
+```
+
+选择移动版本。
+![[Pasted image 20261225161026.png]]
+注意：对于短字符串，移动不一定比拷贝明显更快。对于包含大量动态数据的对象，移动语义的优势通常更加明显。
+## **2.2 一个容易犯的错误**
+
+假设我们直接修改原来的 `addRecord()`：
+
+```
+void addRecord(const InspectionRecord& record)
+{
+    records_.push_back(std::move(record));
+}
+```
+
+这样能够实现移动优化吗？
+
+**通常不能。对于我们当前的结构体，仍然会发生拷贝。**
+
+因为 `record` 是常量引用。
+
+```
+std::move(record)
+```
+
+保留了 `const` 属性，产生 `const InspectionRecord&&` 类型的表达式。
+
+而正常的移动构造函数需要：
+
+```
+InspectionRecord(InspectionRecord&& other);
+```
+
+它不能绑定这个 const 右值。
+
+所以最终仍会匹配拷贝操作。
+
+这正是 Day 7 第四阶段学习过的知识：`std::move` 不会去除 const，也不保证一定发生移动。
+# **三、第一种优化方案：使用函数重载**
+
+为了同时支持拷贝和移动，我们可以提供两个 `addRecord()` 函数。
+
+## **3.1 保留原来的拷贝版本**
+
+```
+void addRecord(const InspectionRecord& record)
+{
+    records_.push_back(record);
+
+    if (callback_)
+    {
+        callback_(records_.back());
+    }
+}
+```
+
+这里暂时将回调参数修改为：
+
+```
+records_.back()
+```
+
+它返回容器中最后一个元素的引用，也就是刚才保存的检测记录。
+
+为什么这样修改？稍后会解释。
+
+## **3.2 增加移动版本**
+
+```
+void addRecord(InspectionRecord&& record)
+{
+    records_.push_back(std::move(record));
+
+    if (callback_)
+    {
+        callback_(records_.back());
+    }
+}
+```
+
+观察两个函数的区别。
+
+|拷贝版本|移动版本|
+|---|---|
+|`const InspectionRecord& record`|`InspectionRecord&& record`|
+|`push_back(record)`|`push_back(std::move(record))`|
+|保留源对象原有内容|允许转移源对象资源|
+
+这两个函数名称相同，但是参数类型不同，因此属于函数重载。
+这是本阶段的重点。
+
+```
+void addRecord(InspectionRecord&& record)
+{
+    records_.push_back(std::move(record));
+}
+```
+
+既然 `record` 已经声明为右值引用，为什么不直接写：
+
+```
+records_.push_back(record);
+```
+
+还记得我们之前学习过的结论吗？
+
+**具名右值引用表达式是左值。**
+
+虽然参数类型是：
+
+```
+InspectionRecord&&
+```
+
+但是在函数内部直接使用名称：
+
+```
+record
+```
+
+它仍然是左值表达式。
+
+所以必须再次使用：
+
+```
+std::move(record)
+```
+
+才能让 `push_back()` 匹配移动版本。
+## **3.4 两种重载的调用方式**
+
+### **情况一：传入左值**
+
+```
+InspectionRecord record =
+{
+    1, "A", Status::OK, 120
+};
+
+system.addRecord(record);
+```
+
+调用：
+
+```
+void addRecord(const InspectionRecord& record);
+```
+
+### **情况二：传入将亡值**
+
+```
+system.addRecord(std::move(record));
+```
+
+调用：
+
+```
+void addRecord(InspectionRecord&& record);
+```
+
+### **情况三：传入临时对象**
+
+```
+system.addRecord({2, "B", Status::NG, 180});
+```
+
+这里通过初始化列表构造临时的 `InspectionRecord` 对象，匹配右值引用重载。
+# **四、为什么需要修改回调函数的参数？**
+
+原来的代码：
+
+```
+if (callback_)
+{
+    callback_(record);
+}
+```
+
+对于拷贝版本，这没有问题。
+
+但是对于移动版本：
+
+```
+void addRecord(InspectionRecord&& record)
+{
+    records_.push_back(std::move(record));
+
+    if (callback_)
+    {
+        callback_(record);
+    }
+}
+```
+
+这里就出现了一个问题。
+
+当执行完：
+
+```
+records_.push_back(std::move(record));
+```
+
+之后，`record` 已经是被移动过的对象。
+
+例如，它里面的 `product` 字符串可能不再保留原来的值。
+
+如果此时再输出：
+
+```
+callback_(record);
+```
+
+回调就可能读取到不符合预期的检测记录。
+![[Pasted image 20261225161353.png]]
+正确写法：
+
+```
+if (callback_)
+{
+    callback_(records_.back());
+}
+```
+
+这对拷贝版本和移动版本都适用。
+
+不过目前需要约定：回调只在当前调用期间读取记录，不保存这个引用，也不在回调内部再次添加、删除记录。否则容器扩容等操作可能造成引用失效。
+
+当前的打印和连续 NG 告警回调满足这个要求。
+# **五、第二种优化方案：按值传参（推荐本阶段使用）**
+
+上面的函数重载方案完全可以使用。
+
+但是你有没有发现，两个函数的代码非常相似？
+
+还有一种更加简洁的写法。
+
+直接将原来的 `addRecord()` 替换为：
+
+```
+void addRecord(InspectionRecord record)
+{
+    records_.push_back(std::move(record));
+
+    if (callback_)
+    {
+        callback_(records_.back());
+    }
+}
+```
+
+注意，这一次参数既没有 `const`，也没有 `&`。
+
+```
+InspectionRecord record
+```
+
+它采用的是按值传递。
+
+## **5.1 为什么按值传递也能进行移动优化？**
+
+假设调用：
+
+```
+system.addRecord({1, "A", Status::OK, 120});
+```
+
+在 C++17 中，这里可以直接构造函数的参数对象。
+
+然后：
+
+```
+records_.push_back(std::move(record));
+```
+
+将参数对象移动到容器中。
+![[Pasted image 20261225161452.png]]
+## **5.2 三种接口方案对比**
+
+下面只统计新插入元素相关的 `InspectionRecord` 拷贝和移动，不包含构造任务数据、字符串初始化以及 vector 扩容等额外操作。
+
+|调用方式|原 const 引用方案|两个重载方案|按值传参方案|
+|---|---|---|---|
+|`addRecord(record)`|1 次拷贝|1 次拷贝|1 次拷贝 + 1 次移动|
+|`addRecord(std::move(record))`|1 次拷贝|1 次移动|2 次移动|
+|直接传入临时记录|1 次拷贝|1 次移动|1 次移动|
+
+因此，按值传参并不意味着所有场景都更加高效。
+
+它的优势是：
+
+- 接口简单。
+    
+- 不需要重复编写重载函数。
+    
+- 同时支持左值和右值调用。
+    
+- 对直接构造临时记录的场景比较合适。
+    
+
+我们当前的质检系统主要是生成新记录之后，立即将其交给记录管理类保存。因此，本阶段选择**按值传参，再移动到容器中**的方案。
+
+不要同时保留上述两种接口方案，选择其中一种即可。
+
+
+
+
+
+
+
