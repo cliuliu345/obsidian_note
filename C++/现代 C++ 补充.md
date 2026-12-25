@@ -5442,7 +5442,7 @@ ImageBuffer c = std::move(a);
 4.由于 `unique_ptr` 禁止拷贝，包含它的 `ImageBuffer` 类的默认拷贝操作也会被定义为删除的。
 5.不用自己管理资源的释放，减少了bug
 
-
+下
 
 
 
