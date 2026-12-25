@@ -1953,6 +1953,556 @@ std::size_t countNG() const
 
 现在我们的统计功能形成了三个层次。
 ![[Pasted image 20261225164922.png]]
+例如：
+
+```
+system.countNG();
+```
+
+实际调用顺序为：
+
+```
+countNG()
+    ↓
+countByStatus(Status::NG)
+    ↓
+countIf(Lambda)
+    ↓
+std::count_if()
+    ↓
+返回统计结果
+```
+
+这是一种常见的代码复用方式：对外提供容易理解的业务接口，对内复用通用实现。
+
+# **四、第三步：实现通用筛选函数 filterIf()**
+
+理解了 `countIf()` 之后，`filterIf()` 就比较简单了。
+
+## **4.1 区分统计与筛选**
+
+|函数|功能|返回值|使用的 STL 算法|
+|---|---|---|---|
+|`countIf()`|统计符合条件的数量|整数|`count_if`|
+|`filterIf()`|获取全部符合条件的记录|vector|`copy_if`|
+
+它们都需要外部提供判断条件。
+
+## **4.2 编写 filterIf()**
+
+需要包含头文件：
+
+```
+#include <iterator>
+```
+
+在 `InspectionSystem` 的 `public` 部分增加：
+
+```
+template <typename Predicate>
+std::vector<InspectionRecord>
+filterIf(Predicate pred) const
+{
+    std::vector<InspectionRecord> result;
+
+    std::copy_if(
+        records_.begin(),
+        records_.end(),
+        std::back_inserter(result),
+        pred
+    );
+
+    return result;
+}
+```
+
+这里并没有新的语法，只是将 Day 6 学过的 `copy_if` 与函数模板结合起来。
+
+同样的判断条件，可以交给不同的通用函数执行不同的数据处理操作。
+
+# **五、第四步：重构原来的筛选函数**
+
+## **5.1 根据状态筛选**
+
+```
+std::vector<InspectionRecord>
+getRecordsByStatus(Status target) const
+{
+    return filterIf(
+        [target](const InspectionRecord& r)
+        {
+            return r.status == target;
+        }
+    );
+}
+```
+
+## **5.2 根据产品型号筛选**
+
+```
+std::vector<InspectionRecord>
+getRecordsByProduct(const std::string& product) const
+{
+    return filterIf(
+        [product](const InspectionRecord& r)
+        {
+            return r.product == product;
+        }
+    );
+}
+```
+
+## **5.3 获取全部 NG 记录**
+
+```
+std::vector<InspectionRecord>
+getNGRecords() const
+{
+    return getRecordsByStatus(Status::NG);
+}
+```
+
+经过改造之后，我们不需要在每个筛选函数中重复定义容器、调用 `copy_if` 和编写返回语句。
+
+这些工作都交给 `filterIf()` 完成。
+
+# **六、模板与 std::function 有什么区别？**
+
+这一部分是 Day 6 与 Day 7 的知识结合，也是常见面试题。
+
+你可能会想到，之前的通用统计函数也可以这样写：
+
+```
+std::size_t countIf(
+    std::function<bool(const InspectionRecord&)> pred) const
+{
+    return std::count_if(
+        records_.begin(),
+        records_.end(),
+        pred
+    );
+}
+```
+
+这同样可以实现功能。
+
+对比现在的模板版本：
+
+```
+template <typename Predicate>
+std::size_t countIf(Predicate pred) const
+{
+    return std::count_if(
+        records_.begin(),
+        records_.end(),
+        pred
+    );
+}
+```
+
+|对比项|函数模板|std::function|
+|---|---|---|
+|可调用对象类型|编译时确定|通过统一包装器管理|
+|支持 Lambda|支持|支持符合要求的可复制 Lambda|
+|调用性能|更容易被编译器内联|可能存在间接调用开销|
+|存储不同类型的回调|不适合直接作为统一成员类型|适合|
+|典型使用场景|STL 算法、通用查询|回调注册、事件通知|
+
+## **6.1 为什么查询函数使用模板？**
+
+```
+template <typename Predicate>
+std::size_t countIf(Predicate pred) const;
+```
+
+因为查询条件只在本次函数调用期间使用，不需要长期保存。
+
+编译器可以根据不同 Lambda 的类型生成相应的函数实例。
+
+## **6.2 为什么检测回调仍然使用 std::function？**
+
+```
+using Callback =
+    std::function<void(const InspectionRecord&)>;
+
+Callback callback_;
+```
+
+因为我们的系统需要长期保存一个外部注册的回调，并且允许之后替换成其他类型的 Lambda。
+
+通过 `std::function`，这些不同类型的可调用对象就可以存放在同一个成员变量中。
+
+**不同技术解决不同问题，不需要为了使用模板而把原来的 std::function 全部替换掉。**
+
+# **七、本次需要添加到类中的核心代码**
+
+为了方便你对照，下面集中给出本阶段需要添加或替换的成员函数。
+
+原来的 `addRecord()`、`setCallback()`、`printAll()`、检测引擎和异常处理代码保持不变。
+
+将下面的代码放在 `InspectionSystem` 的 `public` 部分，已经存在的同名函数进行替换，不要重复定义。
+
+```
+// ==================== 通用统计 ====================
+
+template <typename Predicate>
+std::size_t countIf(Predicate pred) const
+{
+    return std::count_if(
+        records_.begin(),
+        records_.end(),
+        pred
+    );
+}
+
+// ==================== 通用筛选 ====================
+
+template <typename Predicate>
+std::vector<InspectionRecord>
+filterIf(Predicate pred) const
+{
+    std::vector<InspectionRecord> result;
+
+    std::copy_if(
+        records_.begin(),
+        records_.end(),
+        std::back_inserter(result),
+        pred
+    );
+
+    return result;
+}
+
+// ==================== 业务统计 ====================
+
+std::size_t countByStatus(Status target) const
+{
+    return countIf(
+        [target](const InspectionRecord& r)
+        {
+            return r.status == target;
+        }
+    );
+}
+
+std::size_t countOK() const
+{
+    return countByStatus(Status::OK);
+}
+
+std::size_t countNG() const
+{
+    return countByStatus(Status::NG);
+}
+
+std::size_t countSlow(int threshold) const
+{
+    return countIf(
+        [threshold](const InspectionRecord& r)
+        {
+            return r.duration > threshold;
+        }
+    );
+}
+
+std::size_t countByProduct(
+    const std::string& product) const
+{
+    return countIf(
+        [product](const InspectionRecord& r)
+        {
+            return r.product == product;
+        }
+    );
+}
+
+std::size_t getAbnormalCount() const
+{
+    return countIf(
+        [](const InspectionRecord& r)
+        {
+            return r.status == Status::ERROR ||
+                   r.status == Status::TIMEOUT;
+        }
+    );
+}
+
+// ==================== 业务筛选 ====================
+
+std::vector<InspectionRecord>
+getRecordsByStatus(Status target) const
+{
+    return filterIf(
+        [target](const InspectionRecord& r)
+        {
+            return r.status == target;
+        }
+    );
+}
+
+std::vector<InspectionRecord>
+getRecordsByProduct(const std::string& product) const
+{
+    return filterIf(
+        [product](const InspectionRecord& r)
+        {
+            return r.product == product;
+        }
+    );
+}
+
+std::vector<InspectionRecord>
+getNGRecords() const
+{
+    return getRecordsByStatus(Status::NG);
+}
+
+// ==================== 良品率 ====================
+
+double getPassRate() const
+{
+    auto okCount = countOK();
+
+    auto validCount = okCount + countNG();
+
+    if (validCount == 0)
+    {
+        return 0.0;
+    }
+
+    return 100.0 * okCount / validCount;
+}
+```
+
+模板函数目前直接定义在类内部即可。如果后续拆分为多文件工程，这部分模板定义通常需要放在头文件中，方便编译器进行实例化。
+# **八、验证通用查询功能**
+
+保留之前的九条检测任务。
+
+在 `main()` 中所有检测任务执行完成之后，增加以下测试代码。
+
+## **8.1 统计耗时超过 200ms 的 NG 产品**
+
+```
+int threshold = 200;
+
+auto slowNGCount = system.countIf(
+    [threshold](const InspectionRecord& r)
+    {
+        return r.status == Status::NG &&
+               r.duration > threshold;
+    }
+);
+
+std::cout << "Slow NG count: "
+          << slowNGCount << '\n';
+```
+
+预期输出：
+
+```
+Slow NG count: 4
+```
+
+这四条记录的编号分别为 3、5、6、7。
+
+注意，第 8 条记录虽然耗时为 500ms，但它的状态是 TIMEOUT，不符合 NG 条件。
+
+## **8.2 筛选所有异常检测记录**
+
+```
+auto abnormalRecords = system.filterIf(
+    [](const InspectionRecord& r)
+    {
+        return r.status == Status::ERROR ||
+               r.status == Status::TIMEOUT;
+    }
+);
+
+std::cout << "=== Abnormal records ===\n";
+
+for (const auto& r : abnormalRecords)
+{
+    printRecord(r);
+}
+```
+
+预期输出：
+
+```
+=== Abnormal records ===
+4 A ERROR 50ms
+8 A TIMEOUT 500ms
+```
+
+## **8.3 编译运行**
+
+```
+g++ -std=c++17 -Wall -Wextra -g day07_inspection.cpp -o day07_inspection
+
+./day07_inspection
+```
+
+最终预期统计结果：
+
+| 查询项目                 | 结果     |
+| -------------------- | ------ |
+| 检测总数                 | 9      |
+| OK 数量                | 2      |
+| NG 数量                | 5      |
+| ERROR 数量             | 1      |
+| TIMEOUT 数量           | 1      |
+| 异常检测数量               | 2      |
+| 耗时超过 200ms 的数量       | 5      |
+| 耗时超过 200ms 且为 NG 的数量 | 4      |
+| 有效判定良品率              | 28.57% |
+| 连续 NG 告警次数           | 1      |
+# **九、理解模板在当前项目中的价值**
+
+假设未来又出现一个新的查询需求：
+
+**查找型号 A、检测不合格、耗时超过 250ms 的全部记录。**
+
+在以前的设计中，我们可能会为这个需求额外编写一个成员函数。
+
+但现在可以直接调用：
+
+```
+auto result = system.filterIf(
+    [](const InspectionRecord& r)
+    {
+        return r.product == "A" &&
+               r.status == Status::NG &&
+               r.duration > 250;
+    }
+);
+```
+
+完全不需要修改 `InspectionSystem` 类的内部实现。
+
+这就是模板和 Lambda 结合的价值：
+
+- 模板负责支持不同类型的判断对象。
+    
+- Lambda 负责描述具体的业务条件。
+    
+- STL 算法负责执行通用的数据处理过程。
+    
+- 类负责封装和管理内部数据。
+    
+
+这四项技术不是孤立的，它们可以相互配合。
+
+**思考题**
+## **1. Predicate 的实际类型由什么决定？**
+
+由调用 `filterIf()` 时传入的可调用对象决定。
+
+例如：
+
+```
+system.filterIf(
+    [threshold](const InspectionRecord& r)
+    {
+        return r.duration > threshold;
+    }
+);
+```
+
+编译器根据这个 Lambda 闭包对象的类型，自动推导模板参数 `Predicate`。
+
+`Predicate` 不是固定的 `bool` 类型，而是一个类型模板参数。
+
+## **2. Lambda 中为什么需要捕获 threshold？**
+
+因为 `threshold` 是 Lambda 外部定义的局部变量，而 Lambda 内部需要使用它。
+
+```
+[threshold]
+```
+
+表示按值捕获，将当前阈值复制到闭包对象中。
+
+即使外部阈值后来改变，也不影响已经创建的 Lambda 所保存的阈值。
+
+## **3. filterIf() 是否会改变原来 records_ 容器中的数据？**
+
+不会。
+
+因为我们的实现是：
+
+```
+std::vector<InspectionRecord> result;
+
+std::copy_if(
+    records_.begin(),
+    records_.end(),
+    std::back_inserter(result),
+    pred
+);
+
+return result;
+```
+
+`copy_if()` 将符合条件的记录复制到新的容器 `result` 中，不会改变原始容器的内容和顺序。
+
+## **4. 模板的实例化发生在什么时候？**
+
+发生在**编译期间**。
+
+但是 `filterIf()` 遍历容器、调用 Lambda、执行条件判断和复制记录，这些操作发生在程序运行期间。
+
+需要区分模板实例化和函数执行这两个过程。
+
+## **5. 增加新的筛选条件，是否必须修改 InspectionSystem 类？**
+
+不需要。
+
+只要新的查询仍然属于现有的条件筛选需求，就可以直接传入新的 Lambda。
+
+例如查找耗时超过 300ms 的 NG 记录：
+
+```
+auto result = system.filterIf(
+    [](const InspectionRecord& r)
+    {
+        return r.status == Status::NG &&
+               r.duration > 300;
+    }
+);
+```
+
+这是因为我们已经将通用的筛选逻辑封装到 `filterIf()` 中，具体业务判断由外部决定。
+
+这体现了泛型编程、代码复用和模块解耦的思想。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
