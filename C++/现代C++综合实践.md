@@ -1692,3 +1692,276 @@ names.emplace_back("Camera");
 但是，我们目前使用 C++17，`InspectionRecord` 是没有自定义构造函数的聚合结构体，不能直接用四个成员参数调用 `emplace_back()` 构造它。
 
 因此目前继续使用 `push_back()` 即可，不需要为了使用新接口而额外修改结构体设计。
+
+## **综合实践第四步：使用模板封装通用查询**
+# **一、为什么还需要使用模板？**
+
+## **1.1 观察现有代码**
+
+目前我们的 `InspectionSystem` 中已经存在多个统计函数。
+
+统计指定检测状态：
+
+```
+std::size_t countByStatus(Status target) const
+{
+    return std::count_if(
+        records_.begin(),
+        records_.end(),
+        [target](const InspectionRecord& r)
+        {
+            return r.status == target;
+        }
+    );
+}
+```
+
+统计耗时超过阈值的记录：
+
+```
+std::size_t countSlow(int threshold) const
+{
+    return std::count_if(
+        records_.begin(),
+        records_.end(),
+        [threshold](const InspectionRecord& r)
+        {
+            return r.duration > threshold;
+        }
+    );
+}
+```
+
+统计指定产品型号：
+
+```
+std::size_t countByProduct(
+    const std::string& product) const
+{
+    return std::count_if(
+        records_.begin(),
+        records_.end(),
+        [product](const InspectionRecord& r)
+        {
+            return r.product == product;
+        }
+    );
+}
+```
+
+仔细观察，你会发现三个函数中都有完全相同的代码：
+
+```
+return std::count_if(
+    records_.begin(),
+    records_.end(),
+    // Lambda 判断条件
+);
+```
+真正发生变化的只有 Lambda。
+![[Pasted image 20261225164610.png]]
+既然判断条件是唯一变化的部分，我们就可以把它作为参数传入函数。
+
+这就是接下来使用模板的原因。
+# **二、第一步：实现通用统计函数 countIf()**
+
+## **2.1 先从普通函数思考**
+
+假设我们希望实现：
+
+```
+system.countIf(某个判断条件);
+```
+
+这个判断条件可以是：
+
+```
+[](const InspectionRecord& r)
+{
+    return r.status == Status::NG;
+}
+```
+
+也可以是：
+
+```
+[](const InspectionRecord& r)
+{
+    return r.duration > 200;
+}
+```
+
+问题来了：每个 Lambda 都有自己独特的闭包类型，应该使用什么类型接收它们？
+
+之前学习过的 `std::function` 可以解决这个问题，但今天我们使用函数模板。
+
+## **2.2 编写成员函数模板**
+
+在 `InspectionSystem` 类的 `public` 部分增加：
+
+```
+template <typename Predicate>
+std::size_t countIf(Predicate pred) const
+{
+    return std::count_if(
+        records_.begin(),
+        records_.end(),
+        pred
+    );
+}
+```
+
+这就是完整的通用统计函数。
+
+逐行理解：
+
+```
+template <typename Predicate>
+```
+
+声明一个类型模板参数。
+
+这里的 `Predicate` 与之前使用的 `T` 本质相同，只是名称更加明确。
+
+Predicate 的中文意思是**谓词**，在这里指用于返回判断结果的可调用对象。
+
+```
+std::size_t countIf(Predicate pred) const
+```
+
+- `Predicate`：判断条件的类型。
+    
+- `pred`：实际传入的判断对象，例如 Lambda。
+    
+- `std::size_t`：返回满足条件的记录数量。
+    
+- `const`：该函数不需要修改检测记录。
+    
+
+```
+return std::count_if(
+    records_.begin(),
+    records_.end(),
+    pred
+);
+```
+
+将外部传入的判断对象继续交给 STL 算法使用。
+
+## **2.3 如何调用？**
+
+例如统计 NG 数量：
+
+```
+auto ngCount = system.countIf(
+    [](const InspectionRecord& r)
+    {
+        return r.status == Status::NG;
+    }
+);
+```
+
+编译器会根据这个 Lambda 推导 `Predicate` 的类型。
+
+在程序运行时，`std::count_if` 遍历容器并不断调用传入的 Lambda。
+![[Pasted image 20261225164711.png]]
+如果暂时不考虑 STL 算法的具体实现，可以将 `countIf()` 的核心功能理解成：
+
+```
+template <typename Predicate>
+std::size_t countIf(Predicate pred) const
+{
+    std::size_t count = 0;
+
+    for (const auto& r : records_)
+    {
+        if (pred(r))
+        {
+            ++count;
+        }
+    }
+
+    return count;
+}
+```
+
+这个版本与你之前使用普通 for 循环统计 NG 数量的逻辑非常相似。
+
+区别只是判断条件不再固定，而是由调用者传入。
+# **三、第二步：重构原来的统计函数**
+
+现在已经有了通用的 `countIf()`，就可以简化其他成员函数。
+
+## **3.1 修改 countByStatus()**
+
+```
+std::size_t countByStatus(Status target) const
+{
+    return countIf(
+        [target](const InspectionRecord& r)
+        {
+            return r.status == target;
+        }
+    );
+}
+```
+
+## **3.2 修改 countSlow()**
+
+```
+std::size_t countSlow(int threshold) const
+{
+    return countIf(
+        [threshold](const InspectionRecord& r)
+        {
+            return r.duration > threshold;
+        }
+    );
+}
+```
+
+## **3.3 修改 countByProduct()**
+
+```
+std::size_t countByProduct(
+    const std::string& product) const
+{
+    return countIf(
+        [product](const InspectionRecord& r)
+        {
+            return r.product == product;
+        }
+    );
+}
+```
+
+## **3.4 保留专用业务接口**
+
+之前编写的 `countOK()` 和 `countNG()` 仍然保留。
+
+```
+std::size_t countOK() const
+{
+    return countByStatus(Status::OK);
+}
+
+std::size_t countNG() const
+{
+    return countByStatus(Status::NG);
+}
+```
+
+现在我们的统计功能形成了三个层次。
+![[Pasted image 20261225164922.png]]
+
+
+
+
+
+
+
+
+
+
+
+
