@@ -1542,10 +1542,153 @@ records_.push_back(std::move(record));
 我们当前的质检系统主要是生成新记录之后，立即将其交给记录管理类保存。因此，本阶段选择**按值传参，再移动到容器中**的方案。
 
 不要同时保留上述两种接口方案，选择其中一种即可。
+上一阶段的函数末尾：
 
+```
+InspectionRecord record =
+{
+    task.id,
+    task.product,
+    status,
+    task.duration
+};
 
+system.addRecord(record);
+```
 
+由于这个局部变量在保存完成后不再使用，可以直接简化为：
 
+```
+system.addRecord(
+    {
+        task.id,
+        task.product,
+        status,
+        task.duration
+    }
+);
+```
 
+修改后的完整 `runInspection()` 如下：
 
+```
+void runInspection(
+    const InspectionTask& task,
+    const InspectionEngine& engine,
+    InspectionSystem& system)
+{
+    Status status = Status::ERROR;
 
+    try
+    {
+        status = engine.inspect(task);
+    }
+    catch (const std::invalid_argument& e)
+    {
+        std::cout << "Parameter error: "
+                  << e.what() << '\n';
+
+        status = Status::ERROR;
+    }
+    catch (const std::runtime_error& e)
+    {
+        std::cout << "Runtime error: "
+                  << e.what() << '\n';
+
+        status = Status::ERROR;
+    }
+
+    // 直接构造参数对象
+    system.addRecord(
+        {
+            task.id,
+            task.product,
+            status,
+            task.duration
+        }
+    );
+}
+```
+
+注意，`task.product` 仍然需要复制到新的检测记录中，因为 `task` 是常量引用，我们不希望破坏原始检测任务的数据。
+
+本次优化的是**新建检测记录到记录容器之间的数据传递过程**。
+# **七、回顾 Rule of Zero**
+
+你可能还有一个疑问：
+
+我们并没有为 `InspectionRecord` 编写移动构造函数，为什么能够进行移动构造？
+
+```
+struct InspectionRecord
+{
+    int id;
+    std::string product;
+    Status status;
+    int duration;
+};
+```
+
+因为这个结构体没有自定义特殊成员函数，其成员也支持相应的拷贝和移动操作。
+
+编译器可以隐式生成移动构造函数。
+
+它的行为可以简化理解为：
+
+```
+InspectionRecord(InspectionRecord&& other)
+    : id(other.id),
+      product(std::move(other.product)),
+      status(other.status),
+      duration(other.duration)
+{
+}
+```
+
+上面只是用于理解隐式移动行为的示意代码，**不需要真的将它添加到结构体中。**
+![[Pasted image 20261225162302.png]]
+这就是零法则的优势。
+
+我们不需要手动实现资源管理逻辑，就可以利用标准库提供的拷贝和移动能力。
+# **八、编译与验证**
+
+完成上述两个修改后，重新编译：
+
+```
+g++ -std=c++17 -Wall -Wextra -g day07_inspection.cpp -o day07_inspection
+
+./day07_inspection
+```
+
+如果继续使用上一阶段的九条测试任务，预期统计结果应保持不变。
+代码优化有一个重要原则：在没有修改业务需求的情况下，优化之后的程序应该保持原有功能和结果。
+# **九、补充：push_back 与 emplace_back（了解）**
+
+在现代 C++ 代码中，你还可能经常看到：
+
+```
+records_.emplace_back(...);
+```
+
+它可以将构造参数直接传递给容器中元素的构造过程，避免某些临时对象的创建。
+
+例如：
+
+```
+std::vector<std::string> names;
+
+names.push_back(std::string("Camera"));
+
+names.emplace_back("Camera");
+```
+
+第二种可以直接根据 `"Camera"` 构造容器中的字符串对象。
+
+|接口|主要特点|
+|---|---|
+|`push_back()`|将已有对象或临时对象拷贝、移动到容器|
+|`emplace_back()`|根据传入参数直接构造元素|
+
+但是，我们目前使用 C++17，`InspectionRecord` 是没有自定义构造函数的聚合结构体，不能直接用四个成员参数调用 `emplace_back()` 构造它。
+
+因此目前继续使用 `push_back()` 即可，不需要为了使用新接口而额外修改结构体设计。
