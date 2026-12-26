@@ -202,10 +202,78 @@ target_link_libraries(vision_cli PRIVATE
 ```
 
 这里的路径仅用于解释语法，不是你电脑上的实际安装路径。
+## **两个命令的核心区别**
 
+| 对比项       | `target_include_directories()` | `target_link_libraries()`   |
+| --------- | ------------------------------ | --------------------------- |
+| 主要作用阶段    | 编译阶段                           | 链接阶段                        |
+| 管理对象      | 头文件搜索目录                        | 库及链接依赖                      |
+| 对应 G++ 参数 | `-I`                           | 如 `-l` 或具体库路径               |
+| 配置错误的常见现象 | `No such file or directory`    | `undefined reference` 或找不到库 |
 
+在实际项目中，这个区别对于排查问题非常重要。
 
+比如出现：
 
+```
+fatal error: opencv2/core.hpp: No such file or directory
+```
+
+我们应首先检查头文件是否已经安装、头文件搜索路径是否正确。
+
+而如果出现：
+
+```
+undefined reference to ...
+```
+
+则应检查函数定义是否存在、对应目标文件或库是否参与链接、接口是否匹配等问题。
+
+它们并不是同一种错误。
+## **理解** `PRIVATE`
+
+你会发现，前面两个 CMake 命令中都存在 `PRIVATE`。
+
+```
+target_include_directories(vision_cli PRIVATE src)
+```
+
+```
+target_link_libraries(vision_cli PRIVATE opencv_core)
+```
+
+`PRIVATE` 是 CMake 中用于控制构建依赖作用范围的关键字，与 C++ 类中的 `private` 访问权限没有直接关系。
+
+CMake 有三种常见作用范围：
+
+| 关键字         | 当前目标自身使用 | 传递给依赖当前目标的其他目标 |
+| ----------- | -------- | -------------- |
+| `PRIVATE`   | 是        | 否              |
+| `PUBLIC`    | 是        | 是              |
+| `INTERFACE` | 否        | 是              |
+
+这里指的是构建使用要求的传播。静态库的链接依赖还存在一些具体规则，等我们真正拆分库目标时再讲解。
+
+现阶段，`vision_cli` 是最终可执行程序，并不需要向其他目标传播这些使用要求，所以使用 `PRIVATE` 即可。
+
+暂时不要求深入掌握 `PUBLIC` 和 `INTERFACE`。
+## **本阶段掌握检查**
+
+请你用自己的话回答以下五个问题。
+
+1. 为什么 `#include` 一个第三方库的头文件后，通常还需要链接对应的库文件？
+    
+2. `target_include_directories()` 和 `target_link_libraries()` 分别解决什么问题？
+    
+3. 下面这条命令会不会自动将 `src` 目录中的所有 `.cpp` 文件加入编译？
+    
+    ```
+    target_include_directories(vision_cli PRIVATE src)
+    ```
+    
+4. 如果编译时提示 `No such file or directory`，而另一次构建提示 `undefined reference`，应该分别从哪个阶段分析问题？
+    
+5. CMake 中的 `PRIVATE` 表示什么？它和 C++ 类中的 `private` 有什么区别？
 
 
 
