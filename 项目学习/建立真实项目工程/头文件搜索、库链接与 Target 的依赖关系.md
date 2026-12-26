@@ -266,11 +266,9 @@ CMake 有三种常见作用范围：
 2. `target_include_directories()` 和 `target_link_libraries()` 分别解决什么问题？
     
 3. 下面这条命令会不会自动将 `src` 目录中的所有 `.cpp` 文件加入编译？
-    
     ```
     target_include_directories(vision_cli PRIVATE src)
     ```
-    
 4. 如果编译时提示 `No such file or directory`，而另一次构建提示 `undefined reference`，应该分别从哪个阶段分析问题？
     
 5. CMake 中的 `PRIVATE` 表示什么？它和 C++ 类中的 `private` 有什么区别？
