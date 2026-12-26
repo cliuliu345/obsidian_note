@@ -50,13 +50,158 @@ undefined reference to `loadRecipe()'
 ```
 
 这就是**链接错误**，而不是头文件找不到导致的编译错误。
+## **第三方库是什么？**
 
+第三方库和我们自己编写的模块本质上遵循相同的编译链接机制。
 
+区别在于，第三方库的开发者已经为我们编写了大量功能，并通常提供编译好的库文件。
 
+在 Linux 中，常见的文件类型如下：
 
+| 文件类型          | 含义       |
+| ------------- | -------- |
+| `.h` / `.hpp` | 头文件      |
+| `.cpp`        | C++ 源文件  |
+| `.o`          | 目标文件     |
+| `.a`          | 静态库      |
+| `.so`         | 共享库（动态库） |
 
+以未来需要使用的 OpenCV 为例，它会提供两类重要文件：
 
+```
+OpenCV
+├── 头文件
+│   └── opencv2/core.hpp
+└── 库文件
+    └── libopencv_core.so
+```
 
+其中头文件提供接口声明以及部分内联或模板实现，库文件包含已经编译好的功能实现。
+
+所以，我们要使用 OpenCV 中由库实现的函数，通常需要：
+
+1. 让编译器能够找到 OpenCV 的头文件。
+    
+2. 让链接器能够找到相应的库文件。
+
+动态库在程序运行时如何加载，我们会在交叉编译阶段进一步学习。
+## **头文件搜索——**`target_include_directories()`
+
+### **4.1 为什么需要指定头文件搜索路径？**
+
+假设当前工程存在以下目录：
+
+```
+edge_vision/
+├── CMakeLists.txt
+└── src/
+    ├── main/
+    │   └── main.cpp
+    └── core/
+        └── recipe_parse/
+            └── recipe.hpp
+```
+
+在 `main.cpp` 中，我们希望这样包含头文件：
+
+```
+#include "core/recipe_parse/recipe.hpp"
+```
+
+但是编译器并不知道我们的 `src/` 目录应该作为头文件搜索的起点。
+
+所以需要明确告诉编译器。
+
+如果直接使用 G++，可以通过 `-I` 参数添加头文件搜索目录：
+
+```
+g++ -I./src ...
+```
+
+`-I./src` 表示将项目中的 `src/` 添加到头文件搜索路径中。
+### **对应的 CMake 命令**
+
+```
+target_include_directories(vision_cli PRIVATE src)
+```
+
+基本语法：
+
+```
+target_include_directories(
+    目标名称
+    作用范围
+    头文件搜索目录
+)
+```
+
+逐个参数理解：
+
+| 参数           | 含义             |
+| ------------ | -------------- |
+| `vision_cli` | 为哪个构建目标添加搜索路径  |
+| `PRIVATE`    | 该搜索路径供当前目标自身使用 |
+| `src`        | 要添加的头文件搜索目录    |
+![[Pasted image 20261226224007.png]]
+需要特别注意：
+
+`target_include_directories()` **只解决头文件搜索问题，不负责链接库，也不会将目录中的所有源文件自动加入编译。**
+## **库链接——**`target_link_libraries()`
+
+### **5.1 G++ 如何链接第三方库？**
+
+假设我们需要链接一个名叫 `libopencv_core.so` 的库。
+
+G++ 命令中的：
+
+```
+-lopencv_core
+```
+
+表示请求链接名为 `opencv_core` 的库。
+
+这里的 `-l` 参数通常不需要写库文件名称前面的 `lib` 和后面的 `.so` 或 `.a`。
+
+如果库文件位于非默认搜索目录，还可以通过 `-L` 指定库搜索路径。
+
+例如：
+
+```
+-L/path/to/library -lopencv_core
+```
+
+当前你只需要了解这些参数与 CMake 构建配置之间的对应关系，不需要手动维护大量编译命令。
+### **对应的 CMake 命令**
+
+```
+target_link_libraries(vision_cli PRIVATE opencv_core)
+```
+
+基本语法：
+
+```
+target_link_libraries(
+    目标名称
+    作用范围
+    库或其他链接目标
+)
+```
+
+这条命令的含义是：
+
+> 构建 `vision_cli` 时，需要链接 `opencv_core` 库。
+
+前提是该库能被构建系统正确定位。
+
+同样可以指定一个具体的库文件路径，例如：
+
+```
+target_link_libraries(vision_cli PRIVATE
+    /path/to/library/libopencv_core.so
+)
+```
+
+这里的路径仅用于解释语法，不是你电脑上的实际安装路径。
 
 
 
