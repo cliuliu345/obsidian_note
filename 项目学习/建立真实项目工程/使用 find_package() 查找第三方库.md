@@ -61,16 +61,147 @@ find_package(OpenCV REQUIRED)
 ```
 
 CMake 会尝试查找 OpenCV 的包配置或对应的查找模块。
+![[Pasted image 20261227215531.png]]
 
+CMake 查找第三方库主要有两种模式：
 
+|模式|基本原理|
+|---|---|
+|Module 模式|使用类似 `FindOpenCV.cmake` 的查找脚本|
+|Config 模式|使用第三方库提供的 `OpenCVConfig.cmake` 等配置文件|
 
+目前只需要知道这两种模式的区别，不需要学习内部搜索规则。
 
+等到小目标 12 进行交叉编译时，我们会实际接触原文中的 `FindOpenCV.cmake` 文件。
+## `find_package()` **的必要语法**
 
+结合当前项目，我们使用：
 
+```
+find_package(OpenCV REQUIRED COMPONENTS core imgcodecs)
+```
 
+逐个理解参数：
 
+|参数|含义|
+|---|---|
+|`OpenCV`|要查找的第三方库名称|
+|`REQUIRED`|必须找到，否则停止 CMake 配置|
+|`COMPONENTS`|指定所需要的库组件|
+|`core`|OpenCV 核心模块|
+|`imgcodecs`|OpenCV 图像文件编解码模块|
 
+### **为什么要指定组件？**
 
+OpenCV 是一个功能非常丰富的第三方库，包含图像处理、图像读取、视频处理等多个模块。
+
+当前我们只需要能够在内存中管理图片，并从文件中读取图片。
+
+因此，只要求当前功能必需的组件：
+
+- `core`
+    
+- `imgcodecs`
+    
+
+等到后续实现灰度转换等功能时，再增加 `imgproc` 组件。
+
+这正是项目驱动式开发中的一种实践：**按实际功能引入依赖，而不是提前引入所有模块。**
+## **查找到 OpenCV 后会得到什么？**
+
+OpenCV 的 CMake 包配置通常会提供以下变量：
+
+|变量|含义|
+|---|---|
+|`OpenCV_FOUND`|是否成功找到 OpenCV|
+|`OpenCV_VERSION`|OpenCV 版本|
+|`OpenCV_INCLUDE_DIRS`|头文件搜索目录|
+|`OpenCV_LIBS`|需要链接的库或目标列表|
+
+例如，我们可以通过之前学习过的 `message()` 查看查找结果：
+
+```
+message(STATUS "OpenCV version: ${OpenCV_VERSION}")
+message(STATUS "OpenCV includes: ${OpenCV_INCLUDE_DIRS}")
+message(STATUS "OpenCV libraries: ${OpenCV_LIBS}")
+```
+
+其中 `STATUS` 表示输出普通的 CMake 配置状态信息。
+
+假设 OpenCV 安装和配置正确，可能输出：
+
+```
+-- OpenCV version: 4.5.4
+-- OpenCV includes: /usr/include/opencv4
+-- OpenCV libraries: opencv_core;opencv_imgcodecs
+```
+
+以上是示意结果，实际内容以你的安装环境为准。
+## **如何将查找到的库配置给项目？**
+
+这是本阶段最重要的部分。
+
+将之前学习过的三个命令结合起来：
+
+```
+find_package(OpenCV REQUIRED COMPONENTS core imgcodecs)
+
+add_executable(vision_cli
+    src/main/main.cpp
+)
+
+target_include_directories(vision_cli PRIVATE
+    ${OpenCV_INCLUDE_DIRS}
+)
+
+target_link_libraries(vision_cli PRIVATE
+    ${OpenCV_LIBS}
+)
+```
+
+整个过程可以分为四个步骤：
+![[Pasted image 20261227220118.png]]
+注意：
+
+`find_package()` **负责查找第三方库，但不会自动将第三方库链接到我们的** `vision_cli` **目标中。**
+
+查找库和使用库是两个不同的操作。
+## **如果找不到第三方库怎么办？**
+
+假设执行 `cmake ..` 时出现：
+
+```
+Could not find a package configuration file
+provided by "OpenCV"
+```
+
+这说明 CMake 在配置阶段没有成功找到 OpenCV 的包配置。
+
+常见原因有：
+
+- 没有安装 OpenCV 开发库。
+    
+- OpenCV 安装在非默认搜索位置。
+    
+- 缺少对应的 CMake 包配置文件。
+    
+
+如果已经确定 `OpenCVConfig.cmake` 所在目录，也可以在配置时告诉 CMake：
+
+```
+cmake .. -DOpenCV_DIR=/path/to/opencv/cmake
+```
+
+这里：
+
+- `-D`：在命令行中设置 CMake 缓存变量。
+    
+- `OpenCV_DIR`：指定包含 OpenCV 包配置文件的目录。
+    
+- 后面的路径需要替换成真实路径。
+    
+
+目前知道这种排查思路即可，等实际遇到问题时再进行操作。
 
 
 
