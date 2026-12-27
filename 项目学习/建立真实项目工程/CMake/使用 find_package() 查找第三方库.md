@@ -202,6 +202,45 @@ cmake .. -DOpenCV_DIR=/path/to/opencv/cmake
     
 
 目前知道这种排查思路即可，等实际遇到问题时再进行操作。
+## **本阶段掌握检查**
+
+请回答以下四个问题：
+
+1. 为什么使用 `find_package()` 比直接硬编码第三方库的头文件和库文件路径更利于工程维护？
+    
+2. 下面这条命令中，`REQUIRED` 和 `COMPONENTS` 分别有什么作用？
+    
+    ```
+    find_package(OpenCV REQUIRED COMPONENTS core imgcodecs)
+    ```
+    
+3. 成功执行 `find_package(OpenCV REQUIRED)` 后，是否意味着 `vision_cli` 已经链接了 OpenCV？
+    
+4. `OpenCV_INCLUDE_DIRS` 和 `OpenCV_LIBS` 分别保存什么信息？应该传给哪个 CMake 命令？
+
+1.因为同一个第三方库在不同开发环境中的安装路径可能不同。如果在 CMakeLists.txt 中直接写死头文件和库文件的绝对路径，那么更换开发环境时就可能需要修改构建文件。
+使用 `find_package()` 可以让 CMake 根据当前环境查找库的配置信息，再将获取到的头文件目录和库依赖配置给构建目标，从而提高工程的可移植性和可维护性。这对于我们后续从 Ubuntu 主机移植到 ARM 开发板尤其重要。
+
+2.`REQUIRED` 表示该第三方库是当前项目必需的依赖，如果没有找到，CMake 就会停止配置并报错。
+`COMPONENTS` 用于指定项目所需要的库组件。比如 OpenCV 包含很多功能模块，而我的项目初期只需要管理和读取图像，所以只查找 core 和 imgcodecs 模块，后续有新的图像处理需求时再增加其他组件。
+
+3.不一定。`find_package()` 主要负责查找第三方库，并获取其头文件目录、库信息或者导入目标等构建信息。
+找到库之后，还需要通过 `target_link_libraries()` 等命令将依赖配置给具体的构建目标。最终在实际构建阶段才会执行链接操作。
+所以查找库、配置目标依赖和实际执行链接是不同的过程。
+
+4.`OpenCV_INCLUDE_DIRS` 保存的是 OpenCV 的头文件搜索目录，可以通过 `target_include_directories()` 将这些目录配置给当前目标。
+`OpenCV_LIBS` 保存的是需要链接的库或者库目标列表，通过 `target_link_libraries()` 将其配置给当前目标。
+这样就不需要在 CMakeLists.txt 中手动写死 OpenCV 的具体安装路径和每一个库文件名称。
+
+
+
+
+
+
+
+
+
+
 
 
 
