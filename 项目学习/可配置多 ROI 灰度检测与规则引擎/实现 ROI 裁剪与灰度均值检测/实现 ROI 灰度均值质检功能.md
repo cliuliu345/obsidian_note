@@ -1,0 +1,399 @@
+# **添加图像处理模块依赖**
+
+## **1. 前置知识**
+
+本步骤不需要学习新的知识，只需要复习：
+
+- `find_package()`：查找第三方库。
+    
+- `COMPONENTS`：指定需要的库组件。
+    
+- `target_link_libraries()`：指定构建目标的链接依赖。
+    
+- `#include`：引入函数、类等声明。
+
+## **为什么需要修改 CMakeLists.txt？**
+
+之前我们的程序只需要读取图像，所以使用了 OpenCV 的两个模块。
+
+现在需要进行灰度转换，需要增加 `imgproc` 模块。
+
+| OpenCV 模块   | 当前项目中的用途                                       |
+| ----------- | ---------------------------------------------- |
+| `core`      | `cv::Mat`、`cv::Rect`、`cv::Scalar`、`cv::mean()` |
+| `imgcodecs` | `cv::imread()`                                 |
+| `imgproc`   | `cv::cvtColor()`                               |
+## **修改真实项目代码**
+
+**修改文件一：**`CMakeLists.txt`
+
+找到原来的代码：
+
+```
+find_package(OpenCV REQUIRED COMPONENTS core imgcodecs)
+```
+
+修改为：
+
+```
+find_package(OpenCV REQUIRED COMPONENTS core imgcodecs imgproc)
+```
+
+原来的头文件搜索路径和链接配置不需要修改：
+
+```
+target_include_directories(vision_cli PRIVATE ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(vision_cli PRIVATE ${OpenCV_LIBS})
+```
+
+因为重新配置 CMake 时，`${OpenCV_LIBS}` 会根据查找到的组件更新相关链接依赖。
+
+**修改文件二：**`src/main/main.cpp`
+
+在原来的 OpenCV 头文件下方增加：
+
+```
+#include <opencv2/imgproc.hpp>
+```
+
+暂时不修改任何业务逻辑。
+## **编译验证**
+
+在项目根目录执行：
+
+```
+cd build-host
+cmake ..
+cmake --build .
+```
+
+回答两个问题：
+
+1. 为什么添加了 `#include <opencv2/imgproc.hpp>`，还需要在 CMake 中引入 `imgproc` 组件？
+    
+2. 为什么增加了 `imgproc` 组件，却不需要在 `target_link_libraries()` 中手动增加对应的库名？
+
+1.包含头文件只能让编译器知道函数是如何声明的，但函数的具体实现通常位于第三方库中。因此还需要通过 CMake 查找并链接对应的库，否则源文件可能编译成功，但最终链接时会出现 undefined reference 错误。
+2.因为 OpenCV 在被 find_package 找到之后，会根据指定的组件提供相应的链接库列表。我在 target_link_libraries 中使用的是 OpenCV_LIBS 变量，所以增加组件后，只需要重新执行 CMake 配置，不需要再手动维护每个库名。这样也有利于工程的跨平台移植和维护。
+
+# **定义检测参数、校验并裁剪 ROI**
+## **定义检测参数**
+
+### **为什么需要检测参数？**
+
+我们之前已经知道，需要根据标签所在的位置进行 ROI 裁剪。
+
+但是程序本身并不知道标签在哪里，所以必须提供以下四个参数：
+
+- `x`：区域左上角横坐标。
+    
+- `y`：区域左上角纵坐标。
+    
+- `width`：区域宽度。
+    
+- `height`：区域高度。
+
+当前阶段，建议先使用固定参数完成检测流程，后续再按照开发路线实现 JSON 配置读取。
+### **参数定义方式**
+
+在 `src/main/main.cpp` 中，图像读取成功并完成空图像检查之后，增加：
+
+```
+const int roi_x = 100;
+const int roi_y = 100;
+const int roi_width = 200;
+const int roi_height = 150;
+```
+
+以上数值是教学示例，并非原始项目规定的 ROI 参数。实际数值需要根据你的样本图片调整。
+
+这里使用 `const`，是因为在当前单次检测过程中，这些参数初始化之后不应该被修改。
+
+将参数独立定义，也比直接写：
+
+```
+cv::Rect roi(100, 100, 200, 150);
+```
+
+更容易阅读、检查和进行后续配置化改造。
+
+目前不急于引入专门的配置类，避免在功能尚未复杂时过度设计。
+## **ROI 边界检查**
+
+这是本步骤最值得掌握的部分。
+### **为什么不能直接裁剪？**
+
+假设我们读取到一张宽640、高480的图像。
+
+```
+cv::Rect roi(600, 400, 100, 100);
+cv::Mat roi_image = image(roi);
+```
+
+这个 ROI 的右边界是700，下边界是500，已经超出了原始图像范围。
+
+OpenCV 在执行裁剪时可能抛出 `cv::Exception` 异常。如果异常未被捕获，程序可能异常终止。
+
+对于工业质检软件，我们不能因为一项无效的检测参数就让程序直接崩溃。
+
+因此，需要在调用 OpenCV 接口之前主动检查输入是否合法。
+
+这就是**防御性编程**的一种体现。
+### **合法 ROI 必须满足哪些条件？**
+
+一个 ROI 必须同时满足：
+
+```
+roi_x >= 0
+roi_y >= 0
+roi_width > 0
+roi_height > 0
+roi_x + roi_width <= image.cols
+roi_y + roi_height <= image.rows
+```
+
+|条件|目的|
+|---|---|
+|`roi_x >= 0`|左边界不能越界|
+|`roi_y >= 0`|上边界不能越界|
+|`roi_width > 0`|区域必须具有有效宽度|
+|`roi_height > 0`|区域必须具有有效高度|
+|`roi_x + roi_width <= image.cols`|右边界不能越界|
+|`roi_y + roi_height <= image.rows`|下边界不能越界|
+### **进一步思考：整数溢出**
+
+上面的判断符合数学逻辑，但是还存在一个潜在的工程问题。
+
+```
+roi_x + roi_width <= image.cols
+```
+
+如果 `roi_x` 和 `roi_width` 都是非常大的 `int` 数值，两者相加可能发生有符号整数溢出。在 C++ 中，这属于未定义行为。
+
+因此，更稳健的写法是先判断起点，再使用减法检查剩余空间：
+
+```
+const bool roi_valid =
+    roi_x >= 0 &&
+    roi_y >= 0 &&
+    roi_width > 0 &&
+    roi_height > 0 &&
+    roi_x < image.cols &&
+    roi_y < image.rows &&
+    roi_width <= image.cols - roi_x &&
+    roi_height <= image.rows - roi_y;
+```
+
+这里利用了 `&&` 的短路求值机制。
+
+如果前面的条件为 `false`，后面的表达式就不会继续执行。因此，只有在起点合法的情况下，才会计算剩余的图像宽度和高度。
+
+你不需要深入学习整数溢出的全部知识，但需要理解为什么实际工程代码有时不会采用最直观的数学表达式。
+
+回答这五个问题。
+
+**第1题**
+
+为什么 ROI 的宽度和高度必须大于0，而不能只是大于或等于0？
+
+**第2题**
+
+假设原图宽640、高480，以下 ROI 是否合法？为什么？
+
+```
+cv::Rect roi(540, 380, 100, 100);
+```
+
+**第3题**
+
+为什么我们推荐使用下面的判断：
+
+```
+roi_width <= image.cols - roi_x
+```
+
+而不是直接使用：
+
+```
+roi_x + roi_width <= image.cols
+```
+
+**第4题**
+
+在下面的表达式中，如果 `roi_x` 为负数，第二个条件还会执行吗？为什么？
+
+```
+roi_x >= 0 &&
+roi_width <= image.cols - roi_x
+```
+
+**第5题**
+
+如果 ROI 校验失败，应该将产品判定为 NG，还是报告程序检测失败？为什么？
+
+我的回答
+1.如果等于0那不就没图像了
+2.合法,因为ROI在原图范围内
+3.因为两者相加可能会发生溢出
+4.不会 因为与运算只要一个不满足整个式子就不满足
+5.程序检测失败,因为这不是业务逻辑
+
+ROI 是用来提取图像中有效检测区域的。如果宽度或者高度为0，就意味着这个区域没有有效像素，后续的灰度转换和均值计算也就失去了意义，所以必须保证宽度和高度都大于0。
+
+这个 ROI 是合法的，因为 OpenCV 的 Rect 使用左闭右开的区域表示方式。虽然起点加宽度等于640，但实际访问的最后一个像素横坐标是639，所以没有发生越界。
+
+如果直接将 ROI 的起点和宽度相加，当输入参数特别大时可能发生整数溢出。所以我会先检查起点是否合法，再计算从起点到图像边界的剩余空间，判断宽度是否超过这个空间。这样边界检查会更加可靠。
+
+C++ 的逻辑与运算符具有短路求值特性。如果左侧条件已经为 false，右侧表达式就不会执行。在项目中可以利用这个特点，先检查参数是否合法，再执行依赖这些参数的计算，避免不安全的操作。
+
+ROI 参数非法意味着程序无法提取正确的检测区域，因此根本没有完成有效的产品检测。如果直接判定为 NG，就会把系统配置错误误认为产品质量问题。所以我会单独报告检测失败，将业务判定结果和程序执行状态区分开。
+## **明确代码插入位置**
+
+本次只修改：
+
+```
+edge_vision/
+└── src/
+    └── main/
+        └── main.cpp
+```
+
+保持已有图像读取逻辑不变，在图像读取成功并通过空图像检查之后，加入 ROI 处理逻辑。
+![[Pasted image 20261228163928.png]]
+## **第一段：定义参数**
+
+```
+const int roi_x = 100;
+const int roi_y = 100;
+const int roi_width = 200;
+const int roi_height = 150;
+```
+
+暂时采用固定参数。这些数值是建议示例，后续需要根据实际标签位置调整，并通过配置文件实现参数管理。
+## **第二段：检查参数**
+
+```
+const bool roi_valid =
+    roi_x >= 0 &&
+    roi_y >= 0 &&
+    roi_width > 0 &&
+    roi_height > 0 &&
+    roi_x < image.cols &&
+    roi_y < image.rows &&
+    roi_width <= image.cols - roi_x &&
+    roi_height <= image.rows - roi_y;
+```
+
+这里特意使用一个 `bool` 变量保存检查结果，而不是将所有判断直接写在 `if` 中。
+
+主要是因为：
+
+- `roi_valid` 能清楚地表达变量的业务含义。
+    
+- 调试时可以直接查看参数校验结果。
+    
+- 将校验逻辑与错误处理逻辑分开，便于阅读。
+    
+
+这属于可读性设计，不是语法上的强制要求。
+
+**第三段：错误处理与 ROI 裁剪**
+在 `src/main/main.cpp` 中，图像读取成功并完成空图像检查之后，新增以下代码。
+
+```
+// 1. 定义 ROI 检测参数
+const int roi_x = 100;
+const int roi_y = 100;
+const int roi_width = 200;
+const int roi_height = 150;
+
+// 2. 检查 ROI 参数是否合法
+const bool roi_valid =
+    roi_x >= 0 &&
+    roi_y >= 0 &&
+    roi_width > 0 &&
+    roi_height > 0 &&
+    roi_x < image.cols &&
+    roi_y < image.rows &&
+    roi_width <= image.cols - roi_x &&
+    roi_height <= image.rows - roi_y;
+
+// 3. 处理非法 ROI
+if (!roi_valid) {
+    std::cerr << "Error: Invalid ROI." << std::endl;
+    return 1;
+}
+
+// 4. 构造并裁剪 ROI
+const cv::Rect roi(
+    roi_x,
+    roi_y,
+    roi_width,
+    roi_height
+);
+
+cv::Mat roi_image = image(roi);
+
+// 5. 输出 ROI 信息
+std::cout << "ROI width: "
+          << roi_image.cols << std::endl;
+
+std::cout << "ROI height: "
+          << roi_image.rows << std::endl;
+
+std::cout << "ROI channels: "
+          << roi_image.channels() << std::endl;
+```
+
+### **关键设计说明**
+
+- `return 1`：表示程序无法正常完成检测，同时退出当前函数，不再执行后续裁剪。
+    
+- `const cv::Rect roi`：表示本次检测过程中不修改区域的位置和尺寸。
+    
+- `image(roi)`：创建共享像素数据的 ROI 对象，不进行深拷贝。
+    
+- 不需要手动调用 `release()`：局部 `Mat` 对象会通过 RAII 自动管理资源。
+
+ROI 坐标仍然是临时示例参数，不代表实际标签位置。
+
+## **一个工程设计思考题**
+
+裁剪 ROI 时，我们有两种写法：
+
+```
+// 方案 A
+cv::Mat roi_image = image(roi);
+```
+
+```
+// 方案 B
+cv::Mat roi_image = image(roi).clone();
+```
+
+当前项目后续只会读取 ROI 中的像素，并将灰度转换结果保存到另一个 `Mat` 对象中。
+
+**你会选择哪一种方案？为什么？**
+
+重点从以下角度思考：
+
+- 数据是否共享。
+    
+- 是否需要独立的像素缓冲区。
+    
+- 内存开销。
+    
+- 图像资源生命周期。
+
+在这个项目中，我选择直接通过 Mat 对象进行 ROI 裁剪，而不是调用 clone。因为后续只需要读取检测区域的像素，不需要修改原始图像。
+直接裁剪属于浅拷贝，ROI 对象与原图共享同一块像素缓冲区，可以避免额外的内存分配和像素复制，这对于资源有限的嵌入式设备比较有意义。
+同时，OpenCV 的 Mat 通过引用计数管理像素资源，只有最后一个共享该资源的 Mat 对象释放所有权时，才会真正释放内存，因此不需要手动管理这块图像内存。
+
+# **实现 ROI 图像灰度转换**
+
+
+
+
+
+
+
