@@ -407,6 +407,116 @@ cv::Mat roi_image = image(roi).clone();
 | 16位灰度图 | `CV_16U`  | 1            | `CV_16UC1` |
 
 注意，`depth()` 返回的是 OpenCV 定义的数据深度类型编码，并不是直接返回数字8或者16。
+### **为什么需要检查图像深度？**
+
+之前我们通过以下方式读取图像：
+
+```
+cv::Mat image = cv::imread(
+    image_path,
+    cv::IMREAD_UNCHANGED
+);
+```
+
+`IMREAD_UNCHANGED` 允许保留原始图像的通道数和像素深度，因此读取到的图像不一定是8位图像。
+
+而我们当前的检测算法是基于0～255的灰度范围设计的。
+![[Pasted image 20261228203240.png]]
+假设后续检测阈值为120，如果直接将这个阈值用于16位图像，就可能产生错误的检测结果。
+
+因此，当前实现建议只接受 `CV_8U` 图像。对于其他深度的图像，暂时报告不支持，而不是擅自转换或缩放像素值。
+
+这是当前阶段的数据格式约束，不是说 OpenCV 无法处理16位图像。
+# **真实项目代码实现**
+
+**修改文件：** `src/main/main.cpp`
+
+在上一阶段完成 ROI 裁剪和信息输出之后，新增以下代码。
+## **检查像素深度**
+
+```
+if (roi_image.depth() != CV_8U) {
+    std::cerr << "Error: Unsupported image depth."
+              << std::endl;
+    return 1;
+}
+```
+
+不满足当前算法需要的数据格式时，直接停止检测。
+## **创建灰度图像对象**
+
+```
+cv::Mat gray_roi;
+```
+
+这里调用的是 `cv::Mat` 的默认构造函数。
+
+此时 `gray_roi` 已经是一个有效的 C++ 对象，但它还没有管理任何像素数据。
+
+后续根据输入图像类型，通过浅拷贝或者灰度转换让它获得图像数据
+## **根据通道数量分别处理**
+
+```
+if (roi_image.channels() == 1) {
+    gray_roi = roi_image;
+} else if (roi_image.channels() == 3) {
+    cv::cvtColor(
+        roi_image,
+        gray_roi,
+        cv::COLOR_BGR2GRAY
+    );
+} else {
+    std::cerr << "Error: Unsupported channel count."
+              << std::endl;
+    return 1;
+}
+```
+这里实际上存在两种不同的资源管理行为。
+![[Pasted image 20261228203452.png|700]]
+## **输出转换结果**
+
+```
+std::cout << "Gray ROI width: "
+          << gray_roi.cols << std::endl;
+
+std::cout << "Gray ROI height: "
+          << gray_roi.rows << std::endl;
+
+std::cout << "Gray ROI channels: "
+          << gray_roi.channels() << std::endl;
+```
+
+正常情况下，转换前后的宽度和高度应当一致，输出通道数必须为1。
+
+1. 为什么只检查 `roi_image.channels() == 1`，还不能确定它就是我们需要的8位灰度图像？
+    
+2. 执行 `cv::Mat gray_roi;` 之后，此时是否已经分配了图像像素缓冲区？
+    
+3. 在单通道情况下，`gray_roi = roi_image;` 是初始化、拷贝赋值还是移动赋值？是否会复制像素数据？
+    
+4. 在三通道情况下，`cv::cvtColor()` 将结果保存到 `gray_roi` 中，此时 `gray_roi` 和 `roi_image` 是否还共享同一块像素缓冲区？为什么？
+
+我的回答:
+1.因为这只是通道数 并不代表是8位
+2.否,此时只是创建了一个Mat对象
+3.拷贝赋值,不会复制像素数据,共享一份数据
+4.否,因为一个是BGR图像,一个是GRAY图像,他们数据都不一样 更别谈共享一块像素缓冲区了
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
