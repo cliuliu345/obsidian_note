@@ -127,16 +127,94 @@ JSON 数组使用方括号表示，内部元素拥有一定的排列顺序。
 JSON 中检测点的数量可以变化，对应 C++ 中 `vector` 的元素数量也可以变化。
 
 因此，无论是一个检测点、两个检测点还是更多检测点，都不需要改变检测程序的主体结构。
+# **设计对应的 C++ 数据结构**
 
+原始文档采用 `roi_config`、`checkpoint_config`、`recipe_config` 三层结构。
 
+为了延续我们目前工程中的命名风格，建议使用对应的 PascalCase 类型名。功能和职责保持一致。
 
+## **ROI 配置**
 
+这部分可以直接复用已经实现的结构体：
 
+```
+struct RoiConfig {
+    int x{};
+    int y{};
+    int width{};
+    int height{};
+};
+```
 
+## **单个检测点配置**
 
+```
+struct CheckpointConfig {
+    std::string name;
+    std::string rule_type;
 
+    RoiConfig roi;
+    double threshold{};
+};
+```
 
+与之前的 `DetectionConfig` 相比，主要增加了：
 
+- 检测点名称。
+    
+- 检测规则类型。
+## **整体配方配置**
+
+```
+struct RecipeConfig {
+    std::string product_code;
+    std::string recipe_version;
+
+    std::vector<CheckpointConfig> checkpoints;
+};
+```
+
+需要包含：
+
+```
+#include <string>
+#include <vector>
+```
+![[Pasted image 20261230160607.png|604]]
+后续还会按照原文扩展规则私有 `params`、图片保存策略等字段，但不会提前实现其他检测算法、图片保存或设备联动。
+# **什么这个设计非常重要？**
+
+后续小目标2～5需要陆续实现：
+
+- 模板匹配。
+    
+- 颜色面积检测。
+    
+- 边缘轮廓检测。
+    
+- 位置偏移检测。
+
+如果没有提前建立统一的检测点结构，每增加一种算法都可能需要重新修改配置格式、检测流程和结果接口。
+
+我们现在建立的 `CheckpointConfig` 就是这些算法共同使用的业务数据合同。
+
+这也是为什么必须先完成小目标1的规则引擎，再进入其他算法开发。
+
+**第1题：** 工业质检中的配方是什么？为什么不同产品需要不同的配方？
+
+**第2题：** 为什么 `RecipeConfig` 中使用 `std::vector<CheckpointConfig>`，而不是直接保存一个 `CheckpointConfig`？
+
+**第3题：** `name` 和 `ruleType` 有什么区别？多个检测点能否使用相同的 `ruleType`？
+
+**第4题：** 如果某个检测点判定为 NG，而其他检测点都为 OK，那么整个产品应该判定为什么？
+
+**第5题：** 为什么配方需要同时保存产品型号 `productCode` 和配方版本 `recipeVersion`？
+
+1.**针对某一类产品的一整套检测标准和相关业务参数。**
+同一个检测程序可以通过切换配方，执行不同产品的质检任务。
+这样就不需要为每种产品重新开发一套软件。
+2.因为有多个检测点 用一个数组去存
+3.name是标识某个具体检测点
 
 
 
