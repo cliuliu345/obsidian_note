@@ -54,7 +54,7 @@
   "defaultConversationNoteName": "{$topic}@{$date}_{$time}",
   "inlineEditCommands": [],
   "projectList": [],
-  "lastDismissedVersion": null,
+  "lastDismissedVersion": "4.2.1",
   "lastShownStartupVersion": "4.2.1",
   "passMarkdownImages": true,
   "enableAutonomousAgent": true,
@@ -566,6 +566,15 @@
       },
       "configuredModelId": "7c496fc3-83aa-404b-93ad-f8826c2caa89",
       "configuredAt": 1797501874766
+    },
+    {
+      "providerId": "e1f2fb3a-8deb-4a43-8f89-8f502342d4a0",
+      "info": {
+        "id": "opencode/crux-alpha-free",
+        "displayName": "opencode/Crux-Alpha Free"
+      },
+      "configuredModelId": "dd448a1d-3b9b-426c-a5a8-013fdbb202cb",
+      "configuredAt": 1798890735507
     }
   ],
   "backends": {
